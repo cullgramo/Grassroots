@@ -80,6 +80,19 @@ Findings from working through the ranked gap list (see the data gap analysis). P
 | RunRepublic race calendar | Not read | robots.txt allows `/`, but each race gives only a county, not a start place, and the public page holds 33 of 417 races (the rest load by script). It cannot place races on the map or replace the Running Calendar hand copy. |
 | Bowls NI, Netball NI, Athletics NI, point-to-points, orienteering, mountain running, road bowling, amateur boxing, rounders, triathlon, cycling, pitch and putt, parkrun, Northern and Munster cricket unions | **Not yet checked** | The request to open these sites from the session was refused by the settings service twice on 19 Nov. No rules read, nothing fetched. Hosts are listed in the session notes for the owner to allow. |
 
+## Grounds, 29 November 2026
+
+The daily run of 29 Nov saved 212 of 629 County GAA games, 1 of 109 LGFA games and 150 of 240 Galway FA games. Many were
+left out at county grounds the directory already knew under another name: sponsors ("Laois Hire O'Moore Park",
+"Cedral St Conleth's Park"), Irish names ("Páirc an Chrócaigh") or a provincial list naming another province's ground.
+`collector/lib/county-grounds.mjs` now finds the 41 county grounds by name, for GAA games only, with positions from the
+county boards' own entries in the GAA pitch list. Shared names (Cusack Park, the Gaelic Grounds, Pearse Park) need the
+town too. Club grounds and London's McGovern Park are not covered.
+
+The run report now lists 60 grounds to place (was 25) and a count of fixtures left out by reason. Other grounds (Galway
+FA, club rugby, Cork Youth) need a map search, which the **Find grounds** workflow (Actions tab, run by hand) does on
+GitHub and prints for checking. It saves nothing.
+
 ## Held sources
 
 No source is held today. A source with `export const hold = true` is read like any other but saved hidden (`approval = 'pending'`). Held sources
