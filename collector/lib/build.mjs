@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { SOURCES, collect } from '../look.mjs';
 import { homeGroundKey, loadGrounds, slotFor } from './grounds.mjs';
+import { countyGround } from './county-grounds.mjs';
 import { countyFor } from '../../data/counties.ts';
 import { irishTimeToIso, norm } from './util.mjs';
 
@@ -99,7 +100,7 @@ export async function gather({ existing = [], sources = SOURCES, grounds = loadG
       }
       // A fixture with a day but no time is still shown, marked "Time TBC" and stored at midday.
       const timeKnown = Boolean(f.startsAt || f.time);
-      const found_ = homeGround ?? grounds[slotFor(f, grounds)] ?? (f.latitude != null ? { name: f.venue, county: f.county, latitude: f.latitude, longitude: f.longitude } : null);
+      const found_ = homeGround ?? grounds[slotFor(f, grounds)] ?? countyGround(f) ?? (f.latitude != null ? { name: f.venue, county: f.county, latitude: f.latitude, longitude: f.longitude } : null);
       if (!found_) { leave('Ground not placed on the map yet'); continue; }
       // Every ground needs a county; if the map did not name one, the nearest county is used.
       const ground = { ...found_, county: found_.county || countyFor([], found_.latitude, found_.longitude) };
@@ -204,6 +205,16 @@ export function unplacedGrounds(leftOut) {
   for (const r of leftOut) {
     if (!r.reason.startsWith('Ground not placed on the map yet')) continue;
     const k = `${r.venue} (${r.source})`;
+    counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1]);
+}
+
+/** Why fixtures were left out, with how many for each reason, biggest first. The reason's detail in brackets is dropped. */
+export function leftOutReasons(leftOut) {
+  const counts = new Map();
+  for (const r of leftOut) {
+    const k = r.reason.replace(/ \(.*\)$/, '');
     counts.set(k, (counts.get(k) ?? 0) + 1);
   }
   return [...counts].sort((a, b) => b[1] - a[1]);

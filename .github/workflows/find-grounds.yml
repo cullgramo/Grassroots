@@ -1,0 +1,52 @@
+name: Find grounds
+
+# Looks up map positions for grounds the readers list but the directory (collector/grounds.json) cannot place yet,
+# the ones in the daily report's "Grounds to place". Run by hand. It changes nothing: the new entries are printed on
+# the run's summary page, to be read, checked and added to grounds.json in a pull request.
+on:
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: Source keys to look at, separated by spaces (for example "galway-fa club-rugby"). Empty for all.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: find-grounds
+  cancel-in-progress: false
+
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - run: npm ci --ignore-scripts
+
+      - name: Look up the grounds
+        env:
+          SOURCES: ${{ inputs.sources }}
+        # SOURCES is split into words on purpose: each is one source key.
+        run: node collector/place.mjs $SOURCES
+
+      - name: Show what was found
+        run: |
+          {
+            echo '## New grounds'
+            echo
+            echo 'Positions found by the map search or the pitch and club lists. A `null` means looked up, not found.'
+            echo 'Check each against the map before adding it to `collector/grounds.json`.'
+            echo
+            echo '```diff'
+            git diff --unified=0 collector/grounds.json | grep -E '^[+-][^+-]' || echo '(nothing new)'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          git diff --unified=0 collector/grounds.json | grep -E '^[+-][^+-]' || echo 'Nothing new.'

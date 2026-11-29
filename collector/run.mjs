@@ -3,7 +3,7 @@
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { runImport } from '../supabase/functions/import-ticketmaster/index.ts';
 import { SOURCES } from './look.mjs';
-import { gather, notReadThisRun, storedAsFixtures, ticketMatcher, unplacedGrounds } from './lib/build.mjs';
+import { gather, leftOutReasons, notReadThisRun, storedAsFixtures, ticketMatcher, unplacedGrounds } from './lib/build.mjs';
 import { redact, ticketmasterStats } from './lib/watchdog.mjs';
 import { countUpcoming, makeDb, removeReplaced, removeUnseen, safeToRemove, saveFixtures } from './lib/save.mjs';
 
@@ -110,7 +110,9 @@ try {
   if (db && !dry && replaced.size) note(`Hand-loaded copies replaced: ${await removeReplaced(db, replaced)}`, '');
 
   const unplaced = unplacedGrounds(leftOut);
-  note('## Grounds to place', '', unplaced.length ? 'Biggest first. Each one placed adds its fixtures to the app.' : 'None.', '', ...unplaced.slice(0, 25).map(([k, n]) => `- ${k}: ${n}`), '');
+  note('## Grounds to place', '', unplaced.length ? 'Biggest first. Each one placed adds its fixtures to the app.' : 'None.', '', ...unplaced.slice(0, 60).map(([k, n]) => `- ${k}: ${n}`), '');
+  const reasons = leftOutReasons(leftOut);
+  note('## Left out, by reason', '', ...(reasons.length ? reasons.map(([k, n]) => `- ${k}: ${n}`) : ['None.']), '');
   const csv = ['source,date,time,home,away,title,venue,reason,sport,competition,county_hint,area', ...leftOut.map((r) => [r.source, r.date, r.time, r.home, r.away, r.title, r.venue, r.reason, r.sport, r.competition, r.countyHint, r.area].map((v) => (/[",\n]/.test(v ?? '') ? `"${String(v).replace(/"/g, '""')}"` : v ?? '')).join(','))].join('\n');
   mkdirSync('collector-report', { recursive: true });
   writeFileSync('collector-report/left-out.csv', csv + '\n');
