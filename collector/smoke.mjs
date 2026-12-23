@@ -19,8 +19,16 @@ export const PAGES = [
   { path: '/manifest.webmanifest', status: 200, type: 'json', has: ['Grassroots'] },
   { path: '/og.png', status: 200, type: 'image/png', has: [] },
 ];
-/** The browser protections set in app.json. */
-export const HEADERS = ['strict-transport-security', 'x-content-type-options', 'x-frame-options', 'content-security-policy', 'referrer-policy'];
+/**
+ * The browser protections set in app.json, each with words its value must hold. X-Frame-Options is not listed: Expo's
+ * hosting left it off the first preview (December 2026). frame-ancestors does the same job, so that is what is checked.
+ */
+export const HEADERS = {
+  'strict-transport-security': 'max-age=',
+  'x-content-type-options': 'nosniff',
+  'content-security-policy': 'frame-ancestors',
+  'referrer-policy': 'strict-origin',
+};
 
 /** Everything wrong with the site at `base`, as plain sentences. An empty list means it works. */
 export async function smoke(base, fetchImpl = fetch) {
@@ -47,7 +55,7 @@ export async function smoke(base, fetchImpl = fetch) {
 
   const home = seen['/'];
   if (home?.status === 200) {
-    for (const name of HEADERS) if (!home.headers.get(name)) problems.push(`/ is missing the ${name} header`);
+    for (const [name, words] of Object.entries(HEADERS)) if (!home.headers.get(name)?.includes(words)) problems.push(`/ is missing the ${name} header (${words})`);
     // The app's own code: if one of these files is missing, the page is there but nothing on it works.
     const scripts = [...home.body.matchAll(/<script[^>]+src="(\/[^"]+\.js)"/g)].map((m) => m[1]);
     if (!scripts.length) problems.push('/ loads no app code');

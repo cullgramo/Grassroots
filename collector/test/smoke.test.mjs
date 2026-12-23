@@ -17,7 +17,7 @@ function site(broken = {}) {
   return async (url) => {
     const p = pages[new URL(url).pathname];
     if (!p) throw new Error('connection refused');
-    return new Response(p.body, { status: p.status, headers: { 'content-type': p.type, ...(p.bare ? {} : Object.fromEntries(HEADERS.map((h) => [h, 'set']))) } });
+    return new Response(p.body, { status: p.status, headers: { 'content-type': p.type, ...(p.bare ? {} : HEADERS) } });
   };
 }
 const run = (broken) => smoke('https://x/', site(broken));
@@ -35,6 +35,6 @@ test('a page that is down, empty or the wrong status is named', async () => {
 test('missing app code, security headers and event details are caught', async () => {
   assert.deepEqual(await run({ '/_expo/entry.js': { status: 404, type: 'text/html', body: '' } }), ['the app code /_expo/entry.js answered 404']);
   const body = PAGES[0].has.join(' ') + '<script src="/_expo/entry.js"></script>';
-  assert.equal((await run({ '/': { status: 200, type: 'text/html', body, bare: true } })).length, HEADERS.length);
+  assert.equal((await run({ '/': { status: 200, type: 'text/html', body, bare: true } })).length, Object.keys(HEADERS).length);
   assert.deepEqual(await run({ [FIXTURE]: { status: 200, type: 'text/html', body: '' } }), [`${FIXTURE} is missing its event details for Google`]);
 });
