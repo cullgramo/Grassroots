@@ -84,11 +84,17 @@ jobs:
             require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, [
               '# Published', '', 'Version id: \`' + d.identifier + '\`', '',
               'To put this version back later: Actions, **Roll back the website**, Run workflow, and paste the id. See docs/rollback.md.', ''].join('\n'));
+            require('fs').appendFileSync(process.env.GITHUB_OUTPUT, 'url=' + d.url + '\n');
             console.log(d.identifier, d.url);
           "
       # Is the site people see really working? If not, this run fails and GitHub emails the owner.
       - name: Try the live website
-        run: node collector/smoke.mjs https://grassroots.expo.app
+        env:
+          URL: ${{ steps.publish.outputs.url }}
+        # This version's own address first: for a moment after a publish the main address can still show the old version.
+        run: |
+          node collector/smoke.mjs "$URL"
+          node collector/smoke.mjs https://grassroots.expo.app
       - name: Say how to go back
         if: ${{ failure() && steps.publish.outcome == 'success' }}
         run: echo "::error::The new version is live but not working properly. Put the last good one back with the Roll back the website workflow (docs/rollback.md)."

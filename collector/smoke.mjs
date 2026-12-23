@@ -73,13 +73,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error('Usage: node collector/smoke.mjs <address>');
     process.exit(2);
   }
-  // A new deploy can take a moment to reach every server, so a failure gets two more tries.
+  // A new address answers 404 until the host's servers all know it. The first preview still did after 20 seconds, so
+  // a failure is tried again for a little over two minutes before it counts.
+  const WAITS = [10, 20, 40, 60];
   let problems = [];
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  for (let attempt = 1; attempt <= WAITS.length + 1; attempt++) {
     problems = await smoke(base);
     if (!problems.length) break;
     console.log(`Try ${attempt}: ${problems.length} problem(s).`);
-    if (attempt < 3) await new Promise((r) => setTimeout(r, 10_000));
+    if (attempt <= WAITS.length) await new Promise((r) => setTimeout(r, WAITS[attempt - 1] * 1000));
   }
   for (const p of problems) console.log(`${process.env.GITHUB_ACTIONS ? '::error::' : ''}${p}`);
   console.log(problems.length ? `${base} is not working properly.` : `${base} works: ${PAGES.length} pages, the app code and the security headers.`);
