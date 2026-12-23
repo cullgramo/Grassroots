@@ -6,6 +6,13 @@ import { Chip } from '@/components/Chip';
 import { useTheme } from '@/components/useTheme';
 import { claimClub, claimProblems, MESSAGE_MAX, ROLES, type Role } from '@/lib/feedback';
 import { report } from '@/lib/report';
+import { SITE_URL } from '@/lib/config';
+import { pageMeta, toMetadata } from '@/utils/seo';
+
+/** The page's title and description, written into its HTML when the website is built. */
+export function generateMetadata() {
+  return toMetadata(pageMeta('/claim'), SITE_URL);
+}
 
 /** A club officer asks to manage their club's page. Free; we check each claim by hand before anything changes. */
 export default function ClaimScreen() {

@@ -36,6 +36,8 @@ Authentication > Providers > Email: keep **Email OTP Expiration** at 3600 second
 Supabase's built-in email sends only a handful of messages an hour and is meant for testing.
 Authentication > Emails > **SMTP Settings**: turn on custom SMTP with a provider such as Resend, Postmark or Brevo
 (all have free tiers). Use a sending address on your own domain, and add the SPF and DKIM records the provider gives you.
+Add a DMARC record too, so nobody else can send mail as Grassroots: a TXT record named `_dmarc` with the value `v=DMARC1; p=none;`.
+Once codes have arrived reliably for a few weeks, change `none` to `quarantine`.
 Choose a provider that offers an EU data processing agreement, and sign it.
 
 Then raise Authentication > Rate Limits > **emails sent per hour** to suit (for example 100).

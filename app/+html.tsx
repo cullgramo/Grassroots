@@ -1,6 +1,9 @@
 import { ScrollViewStyleReset, useServerDocumentContext } from 'expo-router/html';
 import type { ReactNode } from 'react';
 
+import { SITE_URL } from '@/lib/config';
+import { jsonLd, siteLd } from '@/utils/seo';
+
 // This file is web-only and used to configure the root HTML for every
 // web page during static rendering.
 // The contents of this function only run in Node.js environments and
@@ -32,6 +35,7 @@ export default function Root({ children }: { children: ReactNode }) {
 
         {/* Using raw CSS styles as an escape-hatch to ensure the background color never flickers in dark-mode. */}
         <style dangerouslySetInnerHTML={{ __html: responsiveBackground }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(siteLd(SITE_URL)) }} />
         {headNodes}
       </head>
       <body {...bodyAttributes}>

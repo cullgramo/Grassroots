@@ -22,6 +22,26 @@ export const HOME_META: Meta = {
   path: '/',
 };
 
+/** The app's other fixed pages. Without a title of its own, a page is a blank tab, and a screen reader has no name for it. */
+const PAGES = {
+  '/list': ['All fixtures', 'Every upcoming game in Ireland as a list, soonest first. Search by club, competition or ground.'],
+  '/favourites': ['Your favourites', 'The games you saved and the clubs you follow.'],
+  '/more': ['More', 'Your sports, your county, reminders and settings.'],
+  '/sports': ['Choose your sports', 'Pick the sports you want to see on Grassroots.'],
+  '/filters': ['Filters', 'Choose which fixtures to see: sport, date, distance, age group and level.'],
+  '/county': ['Choose your county', 'Pick your county to see what is on near you.'],
+  '/claim': ['Claim your club', 'Run a club? Claim its page on Grassroots, free.'],
+  '/account': ['Your account', 'Sign in to keep your saved fixtures and clubs the same on every device.'],
+  '/credits': ['Credits', 'Where the fixtures, grounds and maps on Grassroots come from.'],
+  '/privacy': ['Privacy', 'What Grassroots keeps, why, and how to have it deleted.'],
+  '/terms': ['Terms of use', 'The terms for using Grassroots.'],
+} as const;
+
+export function pageMeta(path: keyof typeof PAGES): Meta {
+  const [title, description] = PAGES[path];
+  return { title: withSite(title), description, path };
+}
+
 /** "offaly" for Offaly: the county part of a county page's address. */
 export const countySlug = (county: string) => county.toLowerCase().replace(/\s+/g, '-');
 
@@ -100,5 +120,53 @@ export function toMetadata(meta: Meta, site: string | null) {
       ...(url ? { url, images: [{ url: `${base}/og.png`, width: 600, height: 600 }] } : {}),
     },
     twitter: { card: 'summary' as const },
+  };
+}
+
+/** JSON for a <script> tag. "<" is written as an escape, so a team name can never close the tag and inject markup. */
+export const jsonLd = (data: object): string => JSON.stringify(data).replace(/</g, '\\u003c');
+
+/** Tells search and answer engines what the site itself is called and is for. On every app page (app/+html.tsx). */
+export function siteLd(site: string | null) {
+  const base = (site ?? '').replace(/\/+$/, '');
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: SITE,
+    description: HOME_META.description,
+    inLanguage: 'en-IE',
+    ...(base ? { url: `${base}/`, publisher: { '@type': 'Organization', name: SITE, url: `${base}/`, logo: `${base}/og.png` } } : {}),
+  };
+}
+
+const EVENT_STATUS = { cancelled: 'EventCancelled', postponed: 'EventPostponed' } as const;
+
+/**
+ * A fixture as a schema.org SportsEvent, the form Google reads for its event results (date, ground and teams shown in
+ * the search page itself). Only facts the page also shows. Callers leave it out where the page is not searchable.
+ */
+export function fixtureLd(f: Fixture, url: string) {
+  const team = (name: string) => ({ '@type': 'SportsTeam', name });
+  const teams = f.homeTeam && f.awayTeam ? { homeTeam: team(f.homeTeam), awayTeam: team(f.awayTeam) } : {};
+  const status = f.status === 'cancelled' || f.status === 'postponed' ? EVENT_STATUS[f.status] : 'EventScheduled';
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'SportsEvent',
+    name: fixtureTitle(f),
+    description: fixtureMeta(f).description,
+    sport: getSport(f.sport).name,
+    // With no start time given, only the day is stated: the clock part of startsAt is then a placeholder.
+    startDate: f.timeTbc ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Dublin' }).format(new Date(f.startsAt)) : f.startsAt,
+    eventStatus: `https://schema.org/${status}`,
+    eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+    location: {
+      '@type': 'Place',
+      name: f.venue,
+      address: { '@type': 'PostalAddress', addressRegion: f.county },
+      geo: { '@type': 'GeoCoordinates', latitude: f.latitude, longitude: f.longitude },
+    },
+    ...teams,
+    ...(f.competition ? { superEvent: { '@type': 'SportsEvent', name: f.competition } } : {}),
+    url,
   };
 }

@@ -1,6 +1,6 @@
 import type { Fixture } from '@/types/fixture';
 import { fixturePageHtml } from '../sharePage';
-import { clubMeta, countyFromSlug, countyMeta, countySlug, fixtureMeta, HOME_META, searchable } from '../seo';
+import { clubMeta, countyFromSlug, countyMeta, countySlug, fixtureLd, fixtureMeta, HOME_META, pageMeta, searchable } from '../seo';
 import { sitemapPaths, sitemapXml } from '../sitemap';
 
 const f: Fixture = {
@@ -84,5 +84,34 @@ describe('sitemap', () => {
     expect(xml).toContain('<loc>https://grassroots.example/</loc>');
     expect(xml).toContain('<loc>https://grassroots.example/club/A%26B?sport=gaa&amp;x=1</loc>');
     expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
+  });
+});
+
+describe('details for search and answer engines', () => {
+  const opts = { id: f.id, origin: 'https://x.ie', now: before };
+  const ld = (html: string) => JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)![1]);
+
+  it('a fixture page describes the game as an event', () => {
+    expect(ld(fixturePageHtml(f, opts))).toMatchObject({
+      '@type': 'SportsEvent', name: 'Templeogue v Dublin Raiders', startDate: f.startsAt, eventStatus: 'https://schema.org/EventScheduled',
+      homeTeam: { name: 'Templeogue' }, location: { name: 'National Basketball Arena', address: { addressRegion: 'Dublin' } }, url: `https://x.ie/f/${f.id}`,
+    });
+  });
+  it("never describes a children's game or a played one", () => {
+    expect(fixturePageHtml({ ...kids, startsAt: f.startsAt }, { ...opts, id: kids.id })).not.toContain('ld+json');
+    expect(fixturePageHtml(f, { ...opts, now: new Date('2026-12-01T12:00:00Z') })).not.toContain('ld+json');
+  });
+  it('states only the day when the time is not known, and says when a game is off', () => {
+    // 23:30 UTC in summer is already the next day in Ireland.
+    expect(fixtureLd({ ...f, startsAt: '2026-07-01T23:30:00.000Z', timeTbc: true }, 'u').startDate).toBe('2026-07-02');
+    expect(fixtureLd({ ...f, status: 'postponed' }, 'u').eventStatus).toBe('https://schema.org/EventPostponed');
+  });
+  it('a team name cannot close the script tag', () => {
+    const html = fixturePageHtml({ ...f, homeTeam: '</script><script>x' }, opts);
+    expect(html).not.toContain('</script><script>x');
+    expect(ld(html).homeTeam.name).toBe('</script><script>x');
+  });
+  it('fixed pages have their own titles', () => {
+    expect(pageMeta('/list')).toMatchObject({ title: 'All fixtures | Grassroots', path: '/list' });
   });
 });

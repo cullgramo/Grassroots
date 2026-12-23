@@ -4,7 +4,7 @@ import { directionsUrl, irishParts } from '@/utils/share';
 import { legalReady } from '@/constants/legal';
 import { isPlayed } from '@/utils/played';
 import { ticketLink } from '@/utils/tickets';
-import { fixtureMeta, searchable } from '@/utils/seo';
+import { fixtureLd, fixtureMeta, jsonLd, searchable } from '@/utils/seo';
 
 /**
  * The page a shared fixture link opens. It is plain HTML built on the server, so WhatsApp, Messenger, iMessage
@@ -90,7 +90,7 @@ export function fixturePageHtml(f: Fixture | null, opts: { id: string; origin: s
 <meta property="og:image" content="${esc(opts.origin)}/og.png">
 <meta property="og:image:width" content="600"><meta property="og:image:height" content="600">
 <meta name="twitter:card" content="summary">
-${search ? '' : '<meta name="robots" content="noindex">'}
+${f && search ? `<script type="application/ld+json">${jsonLd(fixtureLd(f, pageUrl))}</script>` : '<meta name="robots" content="noindex">'}
 <style>${STYLE}</style></head><body><main>
 <a class="brand" href="/?ref=share"><span class="mark" aria-hidden="true">G</span>Grassroots</a>`;
 

@@ -12,14 +12,17 @@ export const LIMITS = {
   newErrorTimes: 5,
   // Any error kind seen this often in 24 hours is worth a look, new or not.
   busyErrorTimes: 50,
+  // The website or the database taking this long to answer, twice in a row, is slow enough that people give up.
+  slowMs: 5000,
 };
 
 const mb = (b) => Math.round(b / (1024 * 1024));
+const secs = (ms) => `${(ms / 1000).toFixed(1)} seconds`;
 const hoursSince = (iso, now) => (now.getTime() - new Date(iso).getTime()) / 3_600_000;
 
 /**
  * @param {{ site: Check, api: Check, auth: Check, report: object | null, reportError?: string }} facts
- * @typedef {{ ok: boolean, detail?: string }} Check
+ * @typedef {{ ok: boolean, detail?: string, ms?: number }} Check
  * @returns {{ problems: { id: string, what: string, text: string }[] }}
  */
 export function evaluate(facts, { now = new Date(), limits = LIMITS } = {}) {
@@ -31,6 +34,11 @@ export function evaluate(facts, { now = new Date(), limits = LIMITS } = {}) {
     add('api-down', 'Database down', `The app could not read fixtures from Supabase: ${facts.api.detail ?? 'no answer'}. If the dashboard says the project is paused, press Restore.`);
   }
   if (!facts.auth.ok) add('auth-down', 'Sign-in down', `Supabase sign-in did not answer: ${facts.auth.detail ?? 'no answer'}.`);
+
+  const slow = [['website', facts.site], ['database', facts.api], ['sign-in', facts.auth]].filter(([, c]) => c.ok && c.ms >= limits.slowMs);
+  if (slow.length) {
+    add(`slow:${slow.map(([name]) => name).join(',')}`, 'Running slowly', `${slow.map(([name, c]) => `The ${name} took ${secs(c.ms)} to answer`).join('. ')}. Tried twice. Anything over ${secs(limits.slowMs)} loses visitors.`);
+  }
 
   const r = facts.report;
   if (!r) {
@@ -92,6 +100,8 @@ export function renderReport({ problems }, { facts, runUrl, limits = LIMITS } = 
   } else {
     lines.push('Everything is healthy: the website, the database and sign-in all answered.');
   }
+  const timed = facts ? [['website', facts.site], ['database', facts.api], ['sign-in', facts.auth]].filter(([, c]) => c?.ok && c.ms !== undefined) : [];
+  if (timed.length) lines.push('', `Time to answer: ${timed.map(([name, c]) => `${name} ${secs(c.ms)}`).join(', ')}.`);
   const r = facts?.report;
   if (r) {
     lines.push('', `Database: ${mb(r.db_bytes)} MB of ${mb(limits.dbBytesFree)} MB. Upcoming fixtures: ${r.upcoming_fixtures}. Collector last ran: ${r.last_collector_run ? r.last_collector_run.slice(0, 16).replace('T', ' ') + ' UTC' : 'never'}. Error kinds in the last 24 hours: ${(r.errors ?? []).length}.`);

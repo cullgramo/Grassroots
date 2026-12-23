@@ -5,6 +5,13 @@ import { Chip } from '@/components/Chip';
 import { useTheme } from '@/components/useTheme';
 import { useApp } from '@/context/AppContext';
 import { COUNTIES } from '@/data/counties';
+import { SITE_URL } from '@/lib/config';
+import { pageMeta, toMetadata } from '@/utils/seo';
+
+/** The page's title and description, written into its HTML when the website is built. */
+export function generateMetadata() {
+  return toMetadata(pageMeta('/county'), SITE_URL);
+}
 
 /** Shown when location is off: the map has nowhere to open, so ask which county the user cares about. */
 export default function CountyScreen() {

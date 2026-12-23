@@ -9,6 +9,13 @@ import { useApp } from '@/context/AppContext';
 import { clubFixtures } from '@/utils/club';
 import { fixtureTitle } from '@/types/fixture';
 import { pinLabel } from '@/utils/date';
+import { SITE_URL } from '@/lib/config';
+import { pageMeta, toMetadata } from '@/utils/seo';
+
+/** The page's title and description, written into its HTML when the website is built. */
+export function generateMetadata() {
+  return toMetadata(pageMeta('/favourites'), SITE_URL);
+}
 
 /** Favourites: the clubs someone follows, each with its next game, then the fixtures they starred. All kept on this phone. */
 export default function FavouritesScreen() {

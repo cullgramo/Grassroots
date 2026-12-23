@@ -11,6 +11,13 @@ import { SortSwitch } from '@/components/SortSwitch';
 import { useTheme } from '@/components/useTheme';
 import { useApp } from '@/context/AppContext';
 import { searchFixtures, toListSections } from '@/utils/filterFixtures';
+import { SITE_URL } from '@/lib/config';
+import { pageMeta, toMetadata } from '@/utils/seo';
+
+/** The page's title and description, written into its HTML when the website is built. */
+export function generateMetadata() {
+  return toMetadata(pageMeta('/list'), SITE_URL);
+}
 
 /** Every fixture as a plain list, soonest first, with its own search bar. */
 export default function ListScreen() {

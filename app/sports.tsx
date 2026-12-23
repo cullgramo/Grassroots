@@ -8,6 +8,13 @@ import { useTheme } from '@/components/useTheme';
 import { ALL_SPORT_IDS, SPORTS, type SportId } from '@/constants/sports';
 import { useApp } from '@/context/AppContext';
 import { AGE_LABEL, type AgeFilter } from '@/utils/ageGroup';
+import { SITE_URL } from '@/lib/config';
+import { pageMeta, toMetadata } from '@/utils/seo';
+
+/** The page's title and description, written into its HTML when the website is built. */
+export function generateMetadata() {
+  return toMetadata(pageMeta('/sports'), SITE_URL);
+}
 
 export default function SportsScreen() {
   const t = useTheme();
