@@ -7,7 +7,11 @@
 | Club | `/club/<name>?sport=<family>` | `components/PageMeta.tsx`, set as the page loads |
 | Fixture | `/f/<id>` (the shared-link page, built on the server) | `utils/sharePage.ts` |
 
-All the wording is in `utils/seo.ts`.
+All the wording is in `utils/seo.ts`, including the titles of the other fixed pages (list, credits, claim and so on).
+
+- **Structured data:** each `/f/<id>` page describes its game in the form Google and AI answer engines read (schema.org
+  `SportsEvent`: teams, time, ground, postponed or cancelled). Children's and played games carry none. Check one at
+  https://search.google.com/test/rich-results.
 
 - **Sitemap:** `/sitemap.xml` (`app/sitemap.xml+api.ts`, rules in `utils/sitemap.ts`). It lists home, every county,
   every club with upcoming games, and every upcoming adult fixture, rebuilt from the live data. Google caches it for

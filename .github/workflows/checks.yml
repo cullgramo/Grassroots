@@ -40,3 +40,20 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx expo lint
       - run: npx jest --ci
+
+  website:
+    name: Website builds and its pages work
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npx expo export --platform web
+      - name: Serve it here and try every kind of page
+        run: |
+          npx expo serve --port 8090 &
+          for i in $(seq 30); do curl -s -o /dev/null http://localhost:8090/ && break; sleep 1; done
+          node collector/smoke.mjs http://localhost:8090

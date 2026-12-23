@@ -1,0 +1,62 @@
+name: Preview website
+
+# The staging copy. Every pull request that changes the app gets its own web address, so a change can be tried on a real
+# phone before it is merged. The link is on the pull request ("View deployment"). The live website is not touched.
+#
+# The preview reads the live fixtures, and a report, a club claim or a sign-in made there is real.
+#
+# Needs the EXPO_TOKEN secret. Pull requests from other people's copies of the repository, and Dependabot's, are not given
+# secrets, so they get no preview.
+on:
+  pull_request:
+    paths-ignore:
+      - 'collector/**'
+      - 'supabase/**'
+      - 'docs/**'
+      - '**/*.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-web-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    name: Publish a preview
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: preview
+      url: ${{ steps.publish.outputs.url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - name: Build the website
+        env:
+          EXPO_PUBLIC_MAPTILER_KEY: ${{ secrets.EXPO_PUBLIC_MAPTILER_KEY }}
+        run: npx expo export --platform web
+      - name: Publish the preview
+        id: publish
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          ALIAS: pr-${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::notice::No preview: EXPO_TOKEN is not set."
+            exit 0
+          fi
+          npx eas-cli@latest deploy --alias "$ALIAS" --non-interactive --json > deploy.json
+          url=$(node -p "const d = JSON.parse(require('fs').readFileSync('deploy.json', 'utf8')); d.aliases?.[0]?.url ?? d.url")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Preview: $url" >> "$GITHUB_STEP_SUMMARY"
+      - name: Try the preview
+        if: ${{ steps.publish.outputs.url }}
+        env:
+          URL: ${{ steps.publish.outputs.url }}
+        run: node collector/smoke.mjs "$URL"

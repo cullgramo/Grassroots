@@ -3,6 +3,13 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '@/components/useTheme';
 import { LEGAL, legalReady, privacySections } from '@/constants/legal';
+import { SITE_URL } from '@/lib/config';
+import { pageMeta, toMetadata } from '@/utils/seo';
+
+/** The page's title and description, written into its HTML when the website is built. */
+export function generateMetadata() {
+  return toMetadata(pageMeta('/privacy'), SITE_URL);
+}
 
 /** The privacy notice. Hidden until the owner's name and contact address are filled in (constants/legal.ts). */
 export default function PrivacyScreen() {

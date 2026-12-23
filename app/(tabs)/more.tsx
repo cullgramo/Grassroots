@@ -14,6 +14,7 @@ import { SITE_URL } from '@/lib/config';
 import { remindersSupported } from '@/lib/reminders';
 import { AGE_LABEL } from '@/utils/ageGroup';
 import { GENDER_LABEL } from '@/utils/category';
+import { pageMeta, toMetadata } from '@/utils/seo';
 
 type Icon = ComponentProps<typeof SymbolView>['name'];
 
@@ -79,6 +80,11 @@ function SwitchRow({ icon, label, detail, value, onChange, disabled }: SwitchRow
 }
 
 const go = (href: Href) => () => router.push(href);
+
+/** The page's title and description, written into its HTML when the website is built. */
+export function generateMetadata() {
+  return toMetadata(pageMeta('/more'), SITE_URL);
+}
 
 /**
  * Everything that is about the person or the app and not about one search: the sports and county they follow,

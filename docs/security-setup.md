@@ -46,6 +46,7 @@ deploy, which happens automatically when this is merged:
 
 - HTTPS only (`Strict-Transport-Security`).
 - Other sites can't show the site inside a frame (`X-Frame-Options`, `frame-ancestors`), which stops click-jacking.
+  Expo's hosting can leave `X-Frame-Options` off; `frame-ancestors` gives the same protection by itself.
   `phone.html` still works because it frames the site from the same address.
 - Browsers don't guess file types (`X-Content-Type-Options`), links to other sites send only the site address, not the full
   page address (`Referrer-Policy`), and the camera, microphone and payment features are switched off (`Permissions-Policy`).

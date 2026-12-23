@@ -7,6 +7,7 @@
 | Website | grassroots.expo.app doesn't load (tried twice, 20 seconds apart) |
 | Database | the app's own read of fixtures fails, for example because the free project was paused |
 | Sign-in | Supabase sign-in doesn't answer |
+| Speed | the website, database or sign-in takes over 5 seconds to answer, twice in a row |
 | Database size | it reaches 70% of the free plan's 500 MB (a warning) or 90% (urgent) |
 | Collector | it hasn't run for 30 hours. That leaves fixtures out of date, and on the free plan Supabase pauses a project that goes a week without use |
 | App errors | an error never seen before shows up 5 or more times in 24 hours, or any error shows up 50 or more times |

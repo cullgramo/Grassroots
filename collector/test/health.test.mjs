@@ -83,3 +83,10 @@ test('open fixture reports and new club claims are raised, without notes or name
   // Marking them done clears them, so the issue can close.
   assert.deepEqual(ids(facts({ report: report({ open_reports: 0, new_claims: 0 }) })), []);
 });
+
+test('a site that answers slowly is raised, a quick one is not, and a down one is only raised as down', () => {
+  assert.deepEqual(ids(facts({ site: { ok: true, ms: 800 }, api: { ok: true, ms: LIMITS.slowMs - 1 } })), []);
+  assert.deepEqual(ids(facts({ site: { ok: true, ms: 7200 } })), ['slow:website']);
+  assert.deepEqual(ids(facts({ site: { ok: false, ms: 7200 } })), ['site-down']);
+  assert.match(renderReport({ problems: [] }, { facts: facts({ site: { ok: true, ms: 800 } }) }), /Time to answer: website 0\.8 seconds\./);
+});

@@ -7,6 +7,8 @@ import { legalReady } from '@/constants/legal';
 import { useAccount } from '@/context/AccountContext';
 import { AuthError, looksLikeCode, looksLikeEmail } from '@/lib/auth';
 import { report } from '@/lib/report';
+import { SITE_URL } from '@/lib/config';
+import { pageMeta, toMetadata } from '@/utils/seo';
 
 /** Words fit to show for any failure: our own where we wrote them, a plain connection message otherwise. */
 const say = (e: unknown, fallback: string) => (e instanceof AuthError ? e.message : fallback);
@@ -23,6 +25,11 @@ async function hand(json: string) {
     return;
   }
   await Share.share({ message: json, title: 'My Grassroots data' });
+}
+
+/** The page's title and description, written into its HTML when the website is built. */
+export function generateMetadata() {
+  return toMetadata(pageMeta('/account'), SITE_URL);
 }
 
 /** Sign in with an emailed code, or, once signed in: sign out, download my data, delete my account. */

@@ -2,6 +2,13 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-na
 
 import { useTheme } from '@/components/useTheme';
 import { DATA_CREDITS, FIXTURE_SOURCES, NOT_AFFILIATED } from '@/constants/credits';
+import { SITE_URL } from '@/lib/config';
+import { pageMeta, toMetadata } from '@/utils/seo';
+
+/** The page's title and description, written into its HTML when the website is built. */
+export function generateMetadata() {
+  return toMetadata(pageMeta('/credits'), SITE_URL);
+}
 
 /** Where the fixtures, grounds and maps come from. Always visible: crediting these is a condition of using them. */
 export default function CreditsScreen() {

@@ -5,7 +5,7 @@
 // of problems changes, left alone while nothing changes, and closed when all is well. GitHub emails the owner about it.
 // It never changes the database.
 import { appendFileSync } from 'node:fs';
-import { evaluate, renderReport } from './lib/health.mjs';
+import { evaluate, LIMITS, renderReport } from './lib/health.mjs';
 import { issueStep, withSignature } from './lib/watchdog.mjs';
 import { SUPABASE_KEY, SUPABASE_URL } from '../lib/config.ts';
 
@@ -14,19 +14,31 @@ const SITE = process.env.SITE_URL ?? 'https://grassroots.expo.app/';
 const { GITHUB_REPOSITORY, GITHUB_TOKEN, GITHUB_SERVER_URL = 'https://github.com', GITHUB_RUN_ID, GITHUB_STEP_SUMMARY } = process.env;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-/** One check, tried twice 20 seconds apart, so one dropped request does not raise the alarm. */
+/**
+ * One check, tried twice 20 seconds apart, so one dropped or slow request does not raise the alarm.
+ * `ms` is how long the answer took: the quicker of the two when the first was slow.
+ */
 async function check(url, init, isGood = (res) => res.ok) {
   let detail = '';
+  let slowMs;
   for (let attempt = 0; attempt < 2; attempt++) {
     if (attempt) await new Promise((r) => setTimeout(r, 20_000));
     try {
+      const started = performance.now();
       const res = await fetch(url, { ...init, signal: AbortSignal.timeout(20_000) });
-      if (await isGood(res)) return { ok: true };
-      detail = `answered ${res.status}`;
+      if (await isGood(res)) {
+        const ms = Math.min(Math.round(performance.now() - started), slowMs ?? Infinity);
+        if (ms < LIMITS.slowMs || attempt) return { ok: true, ms };
+        slowMs = ms;
+      } else {
+        detail = `answered ${res.status}`;
+      }
     } catch (e) {
       detail = e?.name === 'TimeoutError' ? 'no answer within 20 seconds' : String(e?.message ?? e);
     }
   }
+  // It answered once, slowly, and then not at all: up, but slow.
+  if (slowMs !== undefined) return { ok: true, ms: slowMs };
   return { ok: false, detail };
 }
 

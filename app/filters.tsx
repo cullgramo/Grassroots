@@ -11,6 +11,8 @@ import type { Level } from '@/types/fixture';
 import { AGE_LABEL, type AgeFilter } from '@/utils/ageGroup';
 import { GENDER_LABEL, isWomensCode, type GenderFilter } from '@/utils/category';
 import { unlabelledCount } from '@/utils/filterFixtures';
+import { SITE_URL } from '@/lib/config';
+import { pageMeta, toMetadata } from '@/utils/seo';
 
 const LEVELS: Level[] = ['Local', 'Top level'];
 const AGES: AgeFilter[] = ['all', 'adult', 'underage'];
@@ -24,6 +26,11 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <View style={styles.chips}>{children}</View>
     </View>
   );
+}
+
+/** The page's title and description, written into its HTML when the website is built. */
+export function generateMetadata() {
+  return toMetadata(pageMeta('/filters'), SITE_URL);
 }
 
 export default function FiltersScreen() {

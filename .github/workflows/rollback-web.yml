@@ -1,0 +1,43 @@
+name: Roll back the website
+
+# Puts an earlier version of the website back in about a minute, without a build. Started by hand only. See docs/rollback.md.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version id to put back (from an earlier "Deploy web" run's summary)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+# Shares the deploy's queue, so a publish and a roll back never run at the same time.
+concurrency:
+  group: deploy-web
+  cancel-in-progress: true
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Check the version id
+        run: |
+          if ! [[ "$VERSION" =~ ^[a-z0-9]+$ ]]; then
+            echo "::error::That does not look like a version id. It is letters and numbers only, from a Deploy web run's summary."
+            exit 1
+          fi
+      # The Expo tool reads the project's settings, which need its packages.
+      - run: npm ci --ignore-scripts
+      - name: Put it back
+        run: npx eas-cli@latest deploy:alias --prod --id "$VERSION" --non-interactive
+      - name: Try the live website
+        run: node collector/smoke.mjs https://grassroots.expo.app
