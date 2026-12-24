@@ -146,10 +146,24 @@ const sideWords = (t) => { const all = norm(t ?? '').split(' ').filter((w) => w.
 const sameSide = (a, b) => { const theirs = sideWords(b); return sideWords(a).some((w) => theirs.includes(w)); };
 const irishDay = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Dublin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
 
+/** Our own position for the county ground a Ticketmaster listing names, or null: Ticketmaster's own can be miles out. */
+export const ticketGround = (t) => countyGround({ sport: t.sport_id, venue: `${t.venue.name}, ${t.venue.county}` });
+
+const FINALS_DAY = /\bfinals day\b/i;
+/** The games a title such as "Dublin V Down & Meath V Roscommon - Allianz League" names, as [home, away] pairs; [] if it is not that. */
+function gamesInTitle(title) {
+  const part = title.split(/\s+[-–—]\s+|:\s+/).find((s) => s.includes('&') && /\sv\s/i.test(s));
+  const games = (part ?? '').split('&').map((g) => g.trim().split(/\s+vs?\.?\s+/i));
+  return games.length > 1 && games.every((g) => g.length === 2) ? games : [];
+}
+
 /**
- * Finds, among fixtures from `gather`, the one that is the same game as a Ticketmaster listing: same sport, same day in
- * Ireland, the same two sides in either order, and (when both give a time) starts within three hours of each other.
- * When found, the fixture takes the listing's ticket link, so the game is shown once and its tickets are still there.
+ * Finds, among fixtures from `gather`, the game or games a Ticketmaster listing sells: same sport, same day in Ireland, and
+ *  - the same two sides in either order, starting within three hours of each other (when both give a time); or
+ *  - one side the same, at the same ground and minute (the other is written differently: "Section Paloise" is Pau); or
+ *  - for one ticket to several games, every game its title names, or, for a "Finals Day", two or more games at that ground.
+ * When found, those fixtures take the listing's ticket link, so each game is shown once and its tickets are still there.
+ * A listing with any game we do not have is kept, so no game is lost.
  * @returns a function for runImport's `alreadyListed`.
  */
 export function ticketMatcher(fixtures) {
@@ -161,16 +175,25 @@ export function ticketMatcher(fixtures) {
     if (!byDay.has(k)) byDay.set(k, []);
     byDay.get(k).push(f);
   }
+  const samePair = (f, home, away) => (sameSide(f.home, home) && sameSide(f.away, away)) || (sameSide(f.home, away) && sameSide(f.away, home));
+  const sameGround = (f, t) => Boolean(f.ground && t.venue) && kmApart(f.ground, t.venue) <= SAME_PITCH_KM;
+  const gamesSold = (t) => {
+    const that = byDay.get(`${t.sport_id}|${irishDay(t.starts_at)}`) ?? [];
+    if (t.home_team && t.away_team) {
+      const hoursApart = (f) => Math.abs(new Date(f.startsAt) - new Date(t.starts_at)) / 3_600_000;
+      const hit = that.find((f) => samePair(f, t.home_team, t.away_team) && (!f.timeKnown || hoursApart(f) <= 3))
+        ?? that.find((f) => f.timeKnown && hoursApart(f) === 0 && sameGround(f, t) && [f.home, f.away].some((s) => sameSide(s, t.home_team) || sameSide(s, t.away_team)));
+      return hit ? [hit] : [];
+    }
+    const named = gamesInTitle(t.title ?? '').map(([home, away]) => that.find((f) => samePair(f, home, away)));
+    if (named.length) return named.every(Boolean) ? named : [];
+    const there = FINALS_DAY.test(t.title ?? '') ? that.filter((f) => sameGround(f, t)) : [];
+    return there.length > 1 ? there : [];
+  };
   return (t) => {
-    if (!t.home_team || !t.away_team) return false;
-    const hit = (byDay.get(`${t.sport_id}|${irishDay(t.starts_at)}`) ?? []).find((f) => {
-      const sides = (sameSide(f.home, t.home_team) && sameSide(f.away, t.away_team)) || (sameSide(f.home, t.away_team) && sameSide(f.away, t.home_team));
-      const near = !f.timeKnown || Math.abs(new Date(f.startsAt) - new Date(t.starts_at)) <= 3 * 3_600_000;
-      return sides && near;
-    });
-    if (!hit) return false;
-    if ((!hit.ticketUrl || hit.ticketUrlGeneral) && t.ticket_url) { hit.ticketUrl = t.ticket_url; hit.ticketUrlGeneral = false; }
-    return true;
+    const hits = gamesSold(t);
+    for (const hit of hits) if ((!hit.ticketUrl || hit.ticketUrlGeneral) && t.ticket_url) { hit.ticketUrl = t.ticket_url; hit.ticketUrlGeneral = false; }
+    return hits.length > 0;
   };
 }
 

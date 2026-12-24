@@ -1,6 +1,6 @@
 // NIFL Premiership: a one-off snapshot of fixtures the league's page showed on 14 November 2026, transcribed from a
-// screenshot the owner took (the league's site blocks automated reading, so there is no live feed). Kept as they were;
-// each drops out of the app once its date has passed. Replace with a feed if the league agrees to one.
+// screenshot the owner took (the league's site blocks automated reading, so there is no live feed). Television moves
+// announced by 24 December 2026 were corrected by hand; later ones are not picked up, so check it again each month. Each drops out of the app once its date has passed. Replace with a feed if the league agrees to one.
 import { readFileSync } from 'node:fs';
 
 export const name = 'NIFL Premiership (snapshot)';
