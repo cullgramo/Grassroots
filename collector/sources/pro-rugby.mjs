@@ -14,6 +14,8 @@
 import { tidy } from '../lib/util.mjs';
 
 export const name = 'Pro rugby (URC and European cups)';
+// Away games are abroad, so a game whose ground is not placed is never listed: it is most likely not in Ireland.
+export const needsGround = true;
 
 // Only the fields a fixture needs. No officials, no scores, no events.
 const URC_QUERY = 'query GetRoundsData($seasonId: [Int]) { matchstats(season_id: $seasonId) { match_id match_datetime match_status match_period stats_data { tbc dateTime id round season { id } homeTeam { team { id name } } awayTeam { team { id name } } venue { timezone name } } } }';

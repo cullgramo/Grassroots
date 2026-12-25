@@ -10,6 +10,7 @@ export const PAGES = [
   { path: '/', status: 200, type: HTML, has: ['<title>Grassroots', 'application/ld+json', 'rel="manifest"'] },
   { path: '/list', status: 200, type: HTML, has: ['<title>All fixtures'] },
   { path: '/county/offaly', status: 200, type: HTML, has: ['<title>Offaly fixtures', 'rel="canonical"'] },
+  { path: '/covered', status: 200, type: HTML, has: ['<title>What’s covered', 'Gaelic games'] },
   { path: '/claim', status: 200, type: HTML, has: ['<title>Claim your club'] },
   { path: '/account', status: 200, type: HTML, has: ['<title>Your account'] },
   { path: '/f/not-a-fixture', status: 404, type: HTML, has: ['no longer listed', 'noindex'] },

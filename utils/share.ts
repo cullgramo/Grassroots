@@ -1,5 +1,5 @@
 import { getSport } from '@/constants/sports';
-import { fixtureTitle, type Fixture } from '@/types/fixture';
+import { fixtureTitle, isPlaced, whereLabel, type Fixture, type PlacedFixture } from '@/types/fixture';
 import { SITE_URL } from '@/lib/config';
 import { outboundTicketUrl, ticketLink } from '@/utils/tickets';
 
@@ -25,12 +25,12 @@ export function irishParts(startsAt: string) {
   }
 }
 
-export function directionsUrl(f: Pick<Fixture, 'latitude' | 'longitude'>): string {
+export function directionsUrl(f: Pick<PlacedFixture, 'latitude' | 'longitude'>): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${f.latitude},${f.longitude}`;
 }
 
 /** A short map link for messages: it opens the map app on the ground, and is far tidier in a chat than the long one. */
-export function mapLink(f: Pick<Fixture, 'latitude' | 'longitude'>): string {
+export function mapLink(f: Pick<PlacedFixture, 'latitude' | 'longitude'>): string {
   return `https://maps.google.com/?q=${f.latitude},${f.longitude}`;
 }
 
@@ -52,16 +52,16 @@ export function shareMessage(f: Fixture, site: string | null = SITE_URL): string
   if (link) {
     // One link only, like a good property or shop share: chat apps turn it into a card (picture, title, details), and the
     // page behind it has directions, tickets and more games. A second link in the message can stop the card appearing.
-    lines.push(`${whenLine} · ${f.venue}, ${f.county}${f.venueUnconfirmed ? ' (venue not confirmed)' : ''}`);
-    lines.push('Directions, tickets and more on Grassroots:');
+    lines.push(`${whenLine} · ${whereLabel(f)}${f.venueUnconfirmed ? ' (venue not confirmed)' : ''}`);
+    lines.push(isPlaced(f) ? 'Directions, tickets and more on Grassroots:' : 'More on Grassroots:');
     lines.push(link);
     return lines.join('\n');
   }
   // No site address: the message carries the facts itself.
   lines.push([sport.name, f.competition].filter(Boolean).join(' · '));
   lines.push(whenLine);
-  lines.push(`${f.venue}, ${f.county}${f.venueUnconfirmed ? ' (venue not confirmed)' : ''}`);
-  lines.push(`Directions: ${mapLink(f)}`);
+  lines.push(`${whereLabel(f)}${f.venueUnconfirmed ? ' (venue not confirmed)' : ''}`);
+  if (isPlaced(f)) lines.push(`Directions: ${mapLink(f)}`);
   if (tickets?.kind === 'seller') lines.push(`Tickets: ${outboundTicketUrl(tickets, 'web')}`);
   lines.push('Found on Grassroots');
   return lines.join('\n');

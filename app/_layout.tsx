@@ -32,6 +32,7 @@ export default function RootLayout() {
           <Stack.Screen name="admin" options={{ title: 'Add fixtures' }} />
           <Stack.Screen name="terms" options={{ title: 'Terms of use' }} />
           <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
+          <Stack.Screen name="covered" options={{ title: 'What’s covered' }} />
           <Stack.Screen name="credits" options={{ title: 'Credits' }} />
           <Stack.Screen name="fixture/[id]" options={{ title: 'Fixture' }} />
           <Stack.Screen name="report/[id]" options={{ presentation: 'modal', title: 'Something wrong?' }} />

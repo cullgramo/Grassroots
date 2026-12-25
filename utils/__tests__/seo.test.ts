@@ -13,7 +13,7 @@ const before = new Date('2026-11-10T12:00:00Z');
 
 describe('page titles and descriptions', () => {
   it('home says what the site is', () => {
-    expect(HOME_META.title).toBe('Grassroots: every game in Ireland, all sports, all levels');
+    expect(HOME_META.title).toBe('Grassroots: local sports fixtures across Ireland, on one map');
     expect(HOME_META.path).toBe('/');
   });
 
@@ -23,8 +23,8 @@ describe('page titles and descriptions', () => {
     expect(countyFromSlug('OFFALY')).toBe('Offaly');
     expect(countyFromSlug('atlantis')).toBeNull();
     expect(countyMeta('Offaly')).toEqual({
-      title: 'Offaly fixtures this week: every sport | Grassroots',
-      description: 'Every game in Offaly: GAA, soccer, rugby, hockey and more, with times and grounds. Updated every morning.',
+      title: 'Offaly fixtures this week | Grassroots',
+      description: 'Games in Offaly this week: GAA, soccer, rugby and more. Updated every morning.',
       path: '/county/offaly',
     });
   });

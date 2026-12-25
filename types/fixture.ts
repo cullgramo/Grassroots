@@ -16,10 +16,13 @@ export interface Fixture {
   homeTeam?: string;
   awayTeam?: string;
   title?: string;
+  /** Empty when no ground has been named yet. */
   venue: string;
+  /** Empty when the source does not say. For a game that is not on the map it is the county the game belongs to. */
   county: string;
-  latitude: number;
-  longitude: number;
+  /** Null when the ground is not known, or not on the map yet. */
+  latitude: number | null;
+  longitude: number | null;
   startsAt: string;
   ticketed: boolean;
   ticketUrl?: string;
@@ -49,6 +52,20 @@ export interface Fixture {
 export function fixtureTitle(f: Pick<Fixture, 'title' | 'homeTeam' | 'awayTeam'>): string {
   if (f.homeTeam && f.awayTeam) return `${f.homeTeam} v ${f.awayTeam}`;
   return f.title ?? f.homeTeam ?? 'Fixture';
+}
+
+/** A game whose ground is known, so it can have a pin, a distance and directions. */
+export type PlacedFixture = Fixture & { latitude: number; longitude: number };
+
+export const isPlaced = (f: Fixture): f is PlacedFixture => f.latitude != null && f.longitude != null;
+
+/**
+ * Where a game is, in words. A ground we could not place is given by name alone: the county we hold is the one the game
+ * belongs to, and an away game's ground may be in another.
+ */
+export function whereLabel(f: Fixture): string {
+  if (f.venue && !isPlaced(f)) return f.venue;
+  return [f.venue || 'Ground to be confirmed', f.county].filter(Boolean).join(', ');
 }
 
 export interface UserLocation {

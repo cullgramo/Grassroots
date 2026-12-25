@@ -42,4 +42,7 @@ update club_claims set status = 'verified' where email = '<their email>' and clu
 -- or 'rejected'
 ```
 
+A name that starts with "League:" is not a claim. It came from **What's covered**, "Tell us about a league": the message
+says where that league publishes its fixtures. Mark it `verified` once you've looked at it.
+
 The health issue closes on its own once nothing is left open.

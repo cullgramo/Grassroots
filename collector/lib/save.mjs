@@ -47,14 +47,18 @@ export const SAME_GROUND_KM = 0.15;
 
 const chunks = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
 
-/** Upserts the grounds, then the fixtures. Returns how many fixtures were written. */
-export async function saveFixtures(db, fixtures) {
-  if (fixtures.length === 0) return 0;
+async function saveSports(db, fixtures) {
   // A sport added to the app (constants/sports.ts) is added to the database's sports table the first time a fixture uses it,
   // so no one has to run SQL by hand.
   const used = new Set(fixtures.map((f) => f.sport));
   const sportRows = SPORTS.map((sp, i) => ({ id: sp.id, name: sp.name, sport_group: sp.group, shape: sp.shape, color: sp.color, start_word: sp.startWord, sort_order: i + 1 })).filter((r) => used.has(r.id));
   if (sportRows.length) await db('POST', 'sports?on_conflict=id', { body: sportRows, prefer: 'resolution=merge-duplicates' });
+}
+
+/** Upserts the grounds, then the fixtures. Returns how many fixtures were written. */
+export async function saveFixtures(db, fixtures) {
+  if (fixtures.length === 0) return 0;
+  await saveSports(db, fixtures);
   // Venues are keyed by name, county and place (migration 0005). If that migration has not been run yet the database
   // answers that the conflict target does not exist, and the old name-and-county key is used until it is.
   // A ground that already exists under the same name and county within 150 m is the same ground: it keeps the position
@@ -101,6 +105,26 @@ export async function saveFixtures(db, fixtures) {
       if (!/venue_confirmed/i.test(String(e.message))) throw e;
       const sure = rows.filter((r) => r.venue_confirmed !== false).map(({ venue_confirmed, ...r }) => r);
       if (sure.length) written += (await post(sure)).length;
+    }
+  }
+  return written;
+}
+
+/**
+ * Upserts games that have no place on the map (`unplaced` from gather). Returns how many were written, or null when the
+ * database cannot hold them yet because migration 0016 has not been run: everything else still saves as before.
+ */
+export async function saveUnplaced(db, fixtures) {
+  if (fixtures.length === 0) return 0;
+  await saveSports(db, fixtures);
+  let written = 0;
+  for (const part of chunks(fixtures, 400)) {
+    const rows = part.map((f) => ({ ...toRow(f), venue_id: null, ground_name: f.groundName, ground_county: f.groundCounty }));
+    try {
+      written += (await db('POST', 'fixtures?on_conflict=source,source_ref', { body: rows, prefer: 'resolution=merge-duplicates,return=representation' })).length;
+    } catch (e) {
+      if (/ground_(name|county)/i.test(String(e.message))) return null;
+      throw e;
     }
   }
   return written;

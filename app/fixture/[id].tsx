@@ -11,7 +11,7 @@ import { SponsorSlot } from '@/components/SponsorSlot';
 import { useTheme } from '@/components/useTheme';
 import { getSport } from '@/constants/sports';
 import { useApp } from '@/context/AppContext';
-import { fixtureTitle } from '@/types/fixture';
+import { fixtureTitle, isPlaced, whereLabel } from '@/types/fixture';
 import { timeLabel } from '@/utils/date';
 import { fixtureMeta, searchable } from '@/utils/seo';
 import { formatDistance } from '@/utils/distance';
@@ -19,6 +19,7 @@ import { isFlagged } from '@/lib/flags';
 import { track } from '@/lib/track';
 import { sourceNote } from '@/utils/sourceNote';
 import { entryLabel, outboundTicketUrl, ticketLink, ticketSearchLink } from '@/utils/tickets';
+import { directionsUrl } from '@/utils/share';
 import { distanceTo } from '@/utils/filterFixtures';
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -96,7 +97,9 @@ export default function FixtureScreen() {
     month: 'long',
   });
   const tickets = ticketLink(fixture);
-  const directions = `https://www.google.com/maps/dir/?api=1&destination=${fixture.latitude},${fixture.longitude}`;
+  const placed = isPlaced(fixture) ? fixture : null;
+  // A saved copy of a page is not read each morning, so it must not say so.
+  const rechecked = fixture.source?.endsWith('-snapshot') ? '' : ' We check again every morning.';
 
   return (
     <ScrollView style={{ backgroundColor: t.background }} contentContainerStyle={styles.content}>
@@ -113,9 +116,18 @@ export default function FixtureScreen() {
       />
       <PageMeta meta={fixtureMeta(fixture)} noindex={!searchable(fixture)} />
 
-      <View style={styles.map}>
-        <FixtureMap fixtures={[fixture]} selectedId={fixture.id} userLocation={location} interactive={false} />
-      </View>
+      {placed ? (
+        <View style={styles.map}>
+          <FixtureMap fixtures={[placed]} selectedId={placed.id} userLocation={location} interactive={false} />
+        </View>
+      ) : (
+        <View style={styles.noMap}>
+          <Text style={styles.noMapTitle}>{fixture.venue ? 'Not on the map yet' : 'Ground to be confirmed'}</Text>
+          <Text style={styles.noMapText}>
+            {fixture.venue ? `The ground is given as ${fixture.venue}, but we haven’t found where that is yet.` : `The league hasn’t named one yet.${rechecked}`}
+          </Text>
+        </View>
+      )}
 
       <View style={styles.body}>
         <Text style={[styles.sport, { color }]}>
@@ -147,8 +159,9 @@ export default function FixtureScreen() {
         <View style={[styles.card, { backgroundColor: t.card, borderColor: t.border }]}>
           <Row label="Date" value={date} />
           <Row label={sport.startWord} value={fixture.timeTbc ? 'To be confirmed' : timeLabel(fixture.startsAt)} />
-          <Row label="Venue" value={`${fixture.venue}, ${fixture.county}`} />
+          <Row label="Venue" value={!placed && !fixture.venue && fixture.county ? `To be confirmed, ${fixture.county}` : whereLabel(fixture)} />
           {fixture.venueUnconfirmed ? <Row label="Note" value="Home ground. Not confirmed by the league, so check before you travel." /> : null}
+          {!placed ? <Row label="Note" value={fixture.homeTeam && fixture.awayTeam ? 'Check with either club before you travel.' : 'Check with the organiser before you travel.'} /> : null}
           {km != null ? <Row label="Distance" value={`${formatDistance(km)} away`} /> : null}
           <Row label="Entry" value={entryLabel(fixture)} />
         </View>
@@ -187,15 +200,21 @@ export default function FixtureScreen() {
         ) : null}
         <Pressable
           onPress={() => {
+            if (!placed) return router.push({ pathname: '/report/[id]', params: { id: fixture.id, problem: 'ground' } });
             track(fixture.id, 'directions');
-            Linking.openURL(directions);
+            Linking.openURL(directionsUrl(placed));
           }}
           accessibilityRole="link"
           style={[styles.primary, { backgroundColor: t.tint }]}>
           <Text style={[styles.primaryText, { color: t.onTint }]}>
-            Get directions
+            {placed ? 'Get directions' : fixture.venue ? 'Know where it is? Tell us' : 'Know the ground? Tell us'}
           </Text>
         </Pressable>
+        {!placed && note?.url ? (
+          <Pressable onPress={() => WebBrowser.openBrowserAsync(note.url!)} accessibilityRole="link" style={[styles.secondary, { borderColor: t.tint }]}>
+            <Text style={[styles.secondaryText, { color: t.tint }]}>See where this was published</Text>
+          </Pressable>
+        ) : null}
         <ShareFixture fixture={fixture} />
         <SponsorSlot clubs={[fixture.homeTeam, fixture.awayTeam]} competition={fixture.competition} county={fixture.county} />
         {note ? (
@@ -227,6 +246,9 @@ const styles = StyleSheet.create({
   retry: { minHeight: 44, borderRadius: 22, paddingHorizontal: 20, justifyContent: 'center' },
   retryText: { fontSize: 15, fontWeight: '800' },
   map: { height: 220 },
+  noMap: { backgroundColor: '#fef3c7', paddingHorizontal: 16, paddingVertical: 18 },
+  noMapTitle: { color: '#92400e', fontSize: 17, fontWeight: '800' },
+  noMapText: { color: '#92400e', fontSize: 14, lineHeight: 20, marginTop: 2 },
   body: { padding: 16 },
   sport: { fontSize: 12, fontWeight: '800', letterSpacing: 0.6, marginBottom: 8 },
   teams: { fontSize: 28, fontWeight: '800' },

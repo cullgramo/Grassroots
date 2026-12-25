@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { SOURCES, collect } from '../look.mjs';
 import { homeGroundKey, loadGrounds, slotFor } from './grounds.mjs';
 import { countyGround } from './county-grounds.mjs';
-import { countyFor } from '../../data/counties.ts';
+import { COUNTIES, countyFor } from '../../data/counties.ts';
 import { irishTimeToIso, norm } from './util.mjs';
 
 const words = (t) => norm(t).split(' ').filter((w) => w.length >= 5);
@@ -43,6 +43,8 @@ export function gameKey(f, aliases) {
  *   existing: fixtures already in the database (for hand-loaded copies to replace); sources and grounds can be swapped in tests.
  * @returns fixtures ready to save, fixtures left out (with the reason), per-source lists of every ref still listed
  *   (`live`: only for sources whose pages were all read), page problems, and the ids of hand-loaded fixtures to replace.
+ *   `unplaced`: games that cannot be put on the map, to be listed without a position. They are in `leftOut` as well, so
+ *   the report still says which grounds to place.
  */
 // A county board's page is mostly its own clubs playing at home. A bare village name ("Adamstown", "Castletown")
 // is not unique across a province, so when the directory put one in another county than the board's, and nothing
@@ -63,6 +65,13 @@ const isCountyBoard = (key) => key === 'county-gaa' || (/-gaa$/.test(key) && !PR
 const NAMES_A_PROVINCE = /\b(munster|leinster|ulster|connacht)\b/i;
 const SAME_PITCH_KM = 0.5;
 const kmApart = (a, b) => Math.hypot((a.latitude - b.latitude) * 111.2, (a.longitude - b.longitude) * 111.2 * Math.cos((a.latitude * Math.PI) / 180));
+// A named ground outside Ireland (Leinster at Vilamoura, a county side at Ruislip). It can never be placed on our map, and
+// "not on the map yet" would be wrong, so it is not listed either. Only the places sources have named so far.
+const ABROAD = /\b(portugal|spain|france|italy|england|scotland|wales|london|ruislip|manchester|birmingham|glasgow|edinburgh|cardiff|new york|usa)\b/i;
+// Entries on an events calendar that are not something to go and watch.
+const NOT_AN_EVENT = /\b(awards?|agm|congress|conference|webinar|workshop|seminar|course|board meeting|training|camp)\b/i;
+/** The county a source says a game belongs to, if it says one. Never worked out from the teams' names. */
+const countyOf = (f) => [f.countyHint, f.county, f.area].find((c) => COUNTIES.includes(c)) ?? null;
 const isBareName = (venue) => !venue.includes(',') && venue.trim().split(/\s+/).length <= 2 && !/park|p[aá]irc|gaa|gac|club|field|grounds|college|school|university/i.test(venue);
 
 export async function gather({ existing = [], sources = SOURCES, grounds = loadGrounds(), now = new Date() } = {}) {
@@ -74,6 +83,8 @@ export async function gather({ existing = [], sources = SOURCES, grounds = loadG
   const found = {};
   // The same game can be listed by two sources (a national list and a provincial one); the first copy is kept.
   const seen = new Set();
+  // Games with no ground, or one the directory does not hold: looked at once every source has been read.
+  const waiting = [];
   // A held source (`hold` on the source) is collected and saved hidden: its fixtures are not shown in the app until the
   // owner publishes it. Held sources are read last, so a held copy of a game can never displace a published one.
   const ordered = Object.entries(sources).sort((a, b) => Number(Boolean(a[1].hold)) - Number(Boolean(b[1].hold)));
@@ -90,21 +101,27 @@ export async function gather({ existing = [], sources = SOURCES, grounds = loadG
       // No games are played in Ireland on Christmas Day; a source that lists one is parking a postponed game there.
       if (/-12-25$/.test(f.date ?? '')) { leave('Placeholder date (25 December)'); continue; }
       if (f.venue && NOT_A_GROUND.test(f.venue.trim())) { f.venue = ''; f.latitude = null; f.longitude = null; }
+      const wait = () => {
+        // `needsGround` on a source, a held source, and a ground abroad: not listed unless the ground is known.
+        if (held || source.needsGround || ABROAD.test(f.venue ?? '')) return;
+        if (!(f.home && f.away) && NOT_AN_EVENT.test(f.title ?? '')) return;
+        waiting.push({ ...f, source: key, ref: `${key}-${f.ref}`, startsAt: f.startsAt ?? irishTimeToIso(f.date, f.time ?? '12:00'), timeKnown: Boolean(f.startsAt || f.time), ground: null, groundName: f.venue || null, groundCounty: countyOf(f) });
+      };
       // A home-and-away league that gives no ground: the home club's own ground is used, if the directory holds it,
       // and the fixture is marked as not confirmed. Never for a final or semi-final, which may be on neutral ground.
       let homeGround = null;
       if (!f.venue) {
         const k = source.homeGrounds && f.home && !NEUTRAL.test(f.competition ?? '') ? homeGroundKey(f) : null;
         homeGround = k ? grounds[k] ?? null : null;
-        if (!homeGround) { leave(k ? 'No ground given (the home club\'s ground is not in the directory yet)' : 'No ground given'); continue; }
+        if (!homeGround) { leave(k ? 'No ground given (the home club\'s ground is not in the directory yet)' : 'No ground given'); wait(); continue; }
       }
       // A fixture with a day but no time is still shown, marked "Time TBC" and stored at midday.
       const timeKnown = Boolean(f.startsAt || f.time);
       const found_ = homeGround ?? grounds[slotFor(f, grounds)] ?? countyGround(f) ?? (f.latitude != null ? { name: f.venue, county: f.county, latitude: f.latitude, longitude: f.longitude } : null);
-      if (!found_) { leave('Ground not placed on the map yet'); continue; }
+      if (!found_) { leave('Ground not placed on the map yet'); wait(); continue; }
       // Every ground needs a county; if the map did not name one, the nearest county is used.
       const ground = { ...found_, county: found_.county || countyFor([], found_.latitude, found_.longitude) };
-      if (HOME_COUNTY_BOARDS.has(key) && f.countyHint && ground.county !== f.countyHint && isBareName(f.venue) && !CHECKED.test(found_.how ?? '')) { leave(`Ground not placed on the map yet (the directory put it in ${ground.county}, outside ${f.countyHint}, so it needs checking)`); continue; }
+      if (HOME_COUNTY_BOARDS.has(key) && f.countyHint && ground.county !== f.countyHint && isBareName(f.venue) && !CHECKED.test(found_.how ?? '')) { leave(`Ground not placed on the map yet (the directory put it in ${ground.county}, outside ${f.countyHint}, so it needs checking)`); wait(); continue; }
       // The category is part of the key: the same two clubs meet on the same day in a men's and a women's league.
       const game = gameKey(f);
       if (seen.has(game)) { leave('Already listed by another source'); continue; }
@@ -137,7 +154,19 @@ export async function gather({ existing = [], sources = SOURCES, grounds = loadG
     if (live[f.source]) live[f.source] = live[f.source].filter((r) => r !== f.ref);
     return false;
   });
-  return { fixtures: kept, leftOut, live, problems, found, replaced };
+  // A copy with a ground always wins, from any source; so does one entered by hand. Between two copies without a ground,
+  // the one that names its county is kept, since only that one can be shown on a county's page.
+  // Known gap: a stored game of a source that failed today is not compared, so it can show twice until the next run.
+  const byHand = existing.filter((e) => e.source === 'admin').map((e) => ({ ...storedAsFixtures([e])[0], source: 'admin' }));
+  const unplaced = [];
+  for (const f of waiting.sort((a, b) => Number(!a.groundCounty) - Number(!b.groundCounty))) {
+    const game = gameKey(f);
+    if (seen.has(game) || [...kept, ...byHand, ...unplaced].some((g) => sameGame(g, f))) continue;
+    seen.add(game);
+    live[f.source]?.push(f.ref);
+    unplaced.push(f);
+  }
+  return { fixtures: kept, unplaced, leftOut, live, problems, found, replaced };
 }
 
 // Words that say what kind of side it is, not which side: they must not make two different games look like one.
@@ -155,6 +184,21 @@ function gamesInTitle(title) {
   const part = title.split(/\s+[-–—]\s+|:\s+/).find((s) => s.includes('&') && /\sv\s/i.test(s));
   const games = (part ?? '').split('&').map((g) => g.trim().split(/\s+vs?\.?\s+/i));
   return games.length > 1 && games.every((g) => g.length === 2) ? games : [];
+}
+
+/**
+ * Whether two sources' copies are one game though the names are written differently: the same sport and start with both
+ * sides alike, or a county board relaying a provincial game with one side in Irish. Within one source, two games are
+ * two games ("Birr A v Coolderry A" and "Birr B v Coolderry B" at the same time).
+ */
+function sameGame(a, b) {
+  if (a.source === b.source || a.sport !== b.sport || !a.home || !a.away || !b.home || !b.away) return false;
+  if (irishDay(a.startsAt) !== irishDay(b.startsAt) || (a.category && b.category && a.category !== b.category)) return false;
+  const sameStart = Date.parse(a.startsAt) === Date.parse(b.startsAt);
+  const bothSides = (sameSide(a.home, b.home) && sameSide(a.away, b.away)) || (sameSide(a.home, b.away) && sameSide(a.away, b.home));
+  if (bothSides && (sameStart || !a.timeKnown || !b.timeKnown)) return true;
+  const relayed = [a, b].some((f) => PROVINCIAL_COUNCILS.has(f.source)) && [a, b].some((f) => isCountyBoard(f.source) && NAMES_A_PROVINCE.test(f.competition ?? ''));
+  return relayed && sameStart && a.timeKnown && (sameSide(a.home, b.home) || sameSide(a.away, b.away));
 }
 
 /**
@@ -192,6 +236,10 @@ export function ticketMatcher(fixtures) {
   };
   return (t) => {
     const hits = gamesSold(t);
+    // Our copy has no ground (`unplaced` from gather) and Ticketmaster's has: theirs is shown and ours is dropped.
+    const noGround = hits.filter((f) => f.ground === null);
+    for (const f of noGround) f.superseded = true;
+    if (noGround.length) return false;
     for (const hit of hits) if ((!hit.ticketUrl || hit.ticketUrlGeneral) && t.ticket_url) { hit.ticketUrl = t.ticket_url; hit.ticketUrlGeneral = false; }
     return hits.length > 0;
   };

@@ -113,8 +113,8 @@ export default function MoreScreen() {
 
   const tellAFriend = async () => {
     const text = SITE_URL
-      ? `Grassroots: every game, everywhere, here. Find sports fixtures near you on a map.\n${SITE_URL}`
-      : 'Grassroots: every game, everywhere, here. Find sports fixtures near you on a map.';
+      ? `Find local sports fixtures near you, on one map.\n${SITE_URL}`
+      : 'Find local sports fixtures near you, on one map.';
     try {
       await Share.share({ message: text, title: 'Grassroots' });
     } catch {
@@ -161,6 +161,7 @@ export default function MoreScreen() {
 
       <Section title="Grassroots">
         <Row icon={{ ios: 'square.and.arrow.up', android: 'share', web: 'share' }} label="Tell a friend" detail={told ?? 'Send someone the link'} onPress={tellAFriend} />
+        <Row icon={{ ios: 'checklist', android: 'checklist', web: 'checklist' }} label="What’s covered" detail="Sports and leagues listed so far" onPress={go('/covered')} />
         <Row icon={{ ios: 'info.circle', android: 'info', web: 'info' }} label="Credits" detail="Where the fixtures and maps come from" onPress={go('/credits')} last={!legal && !__DEV__} />
         {legal ? <Row icon={{ ios: 'lock', android: 'shield', web: 'shield' }} label="Privacy" onPress={go('/privacy')} /> : null}
         {legal ? <Row icon={{ ios: 'doc.text', android: 'gavel', web: 'gavel' }} label="Terms of use" onPress={go('/terms')} last={!__DEV__} /> : null}

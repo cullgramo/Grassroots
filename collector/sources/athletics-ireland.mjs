@@ -13,6 +13,8 @@ import { parse } from 'node-html-parser';
 import { getPage, tidy } from '../lib/util.mjs';
 
 export const name = 'Athletics Ireland';
+// Permission has not been asked yet (above), so no more of these are shown than already were: only events with a ground.
+export const needsGround = true;
 
 const BASE = 'https://www.athleticsireland.ie/competitions-events/fixtures-results/';
 // The plain address lists the current year; next year's list is asked for by year.

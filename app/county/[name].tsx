@@ -20,7 +20,7 @@ export function generateMetadata(_request: unknown, params: { name?: string | st
   return county ? toMetadata(countyMeta(county), SITE_URL) : null;
 }
 
-/** A county's page: every upcoming game there, every sport, soonest first. Mainly a way in from Google. */
+/** A county's page: every upcoming game we have there, soonest first. Mainly a way in from Google. */
 export default function CountyPage() {
   const t = useTheme();
   const { name } = useLocalSearchParams<{ name: string }>();
@@ -48,10 +48,19 @@ export default function CountyPage() {
         {county}
       </Text>
       <Text style={[styles.sub, { color: t.muted }]}>
-        {loadState !== 'ready' ? 'Every sport, every level' : `${games.length === 1 ? '1 upcoming game' : `${games.length} upcoming games`} · every sport, every level`}
+        {loadState !== 'ready' ? 'Upcoming games' : `${games.length === 1 ? '1 upcoming game' : `${games.length} upcoming games`} found so far`}
       </Text>
       <Pressable onPress={openMap} accessibilityRole="button" style={[styles.map, { backgroundColor: t.tint }]}>
         <Text style={[styles.mapText, { color: t.onTint }]}>See {county} on the map</Text>
+      </Pressable>
+      <Pressable
+        onPress={() => router.push('/covered')}
+        accessibilityRole="link"
+        style={[styles.missing, { backgroundColor: t.card, borderColor: t.border }]}>
+        <Text style={[styles.missingText, { color: t.text }]}>
+          <Text style={styles.bold}>Missing a game?</Text> We don’t have every league yet.{' '}
+          <Text style={[styles.bold, { color: t.tint }]}>See what’s covered ›</Text>
+        </Text>
       </Pressable>
     </View>
   );
@@ -92,5 +101,8 @@ const styles = StyleSheet.create({
   title: { fontSize: 28, fontWeight: '800' },
   sub: { fontSize: 15, marginTop: 4 },
   map: { borderRadius: 24, paddingVertical: 12, paddingHorizontal: 18, marginTop: 16, alignSelf: 'flex-start' },
+  missing: { borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingVertical: 12, marginTop: 14 },
+  missingText: { fontSize: 14, lineHeight: 20 },
+  bold: { fontWeight: '800' },
   mapText: { fontSize: 16, fontWeight: '800' },
 });

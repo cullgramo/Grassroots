@@ -1,5 +1,5 @@
 import { getSport } from '@/constants/sports';
-import { fixtureTitle, type Fixture } from '@/types/fixture';
+import { fixtureTitle, whereLabel, type Fixture } from '@/types/fixture';
 
 /** Fixture times are Irish local times, so the card shows them that way wherever the sender is. */
 function irishShort(startsAt: string) {
@@ -43,7 +43,7 @@ export function cardContent(f: Fixture): CardContent {
     heading: f.homeTeam && f.awayTeam ? [f.homeTeam, f.awayTeam] : [fixtureTitle(f)],
     day: when.day,
     time: f.timeTbc ? 'TIME TBC' : when.time,
-    where: `${f.venue}, ${f.county}`,
+    where: whereLabel(f),
     alert: f.status === 'cancelled' ? 'CANCELLED' : f.status === 'postponed' ? 'POSTPONED' : null,
     color: sport.color,
   };

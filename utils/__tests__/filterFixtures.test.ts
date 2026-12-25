@@ -205,7 +205,6 @@ describe('mapFixture', () => {
     expect(event).toMatchObject({ title: 'Galway Races', level: 'Local', status: 'cancelled', competition: '', ticketUrl: undefined });
   });
   it('drops rows that cannot be shown', () => {
-    expect(mapFixture({ ...row, venue: null })).toBeNull();
     expect(mapFixture({ ...row, starts_at: 'not a date' })).toBeNull();
     expect(mapFixture({ ...row, away_team: null })).toBeNull();
   });

@@ -1,13 +1,13 @@
 import type { StyleProp, ViewStyle } from 'react-native';
 
-import type { Fixture, UserLocation } from '@/types/fixture';
+import type { PlacedFixture, UserLocation } from '@/types/fixture';
 import type { Bounds } from '@/utils/filterFixtures';
 
 /** What the map is drawn from: the street map, or satellite imagery with place names and roads on top. */
 export type MapStyle = 'map' | 'satellite';
 
 export interface FixtureMapProps {
-  fixtures: Fixture[];
+  fixtures: PlacedFixture[];
   selectedId: string | null;
   /** Called with a fixture id when a pin is tapped, or null when the map background is tapped. */
   onSelect?: (id: string | null) => void;
