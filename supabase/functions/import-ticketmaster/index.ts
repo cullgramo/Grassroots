@@ -173,6 +173,12 @@ export function splitTeams(name: string): { competition: string; home: string; a
 const NOT_ONE_FIXTURE =
   /\b(gift card|voucher|game pass|\d+ day pass|season tickets?|game pack|pack|package|bundle|membership|hospitality|share a suite|parking)\b/i;
 
+// Ticketmaster's stand-in for "no ground given", pinned in Dublin city centre. Season tickets and whole rounds are sold there.
+const NOT_A_GROUND = /\bgeneric venue\b/i;
+
+// One day sold as several kinds of ticket: "Dublin Horse Show 2027 - Seated Tickets" and "- General Admission Tickets".
+const TICKET_KIND = /\s+[-–—]\s+(seated|standing|general admission|reserved seating)( tickets?)?$/i;
+
 const tidy = (text: unknown) => String(text ?? '').replace(/\s+/g, ' ').trim();
 
 /** Converts one Ticketmaster event, or says why it was skipped. */
@@ -192,6 +198,7 @@ export function mapEvent(event: Json, level: 'top' | 'local' = 'top'): { fixture
   const start = event.dates?.start ?? {};
   if (!start.dateTime || start.dateTBD || start.dateTBA || start.timeTBA) return { skipped: 'no confirmed start time' };
   const venue = (event._embedded?.venues ?? [])[0];
+  if (NOT_A_GROUND.test(venue?.name ?? '')) return { skipped: 'no real ground given, so not one fixture' };
   const latitude = Number(venue?.location?.latitude);
   const longitude = Number(venue?.location?.longitude);
   const venueName = tidy(venue?.name);
@@ -208,7 +215,7 @@ export function mapEvent(event: Json, level: 'top' | 'local' = 'top'): { fixture
       competition: teams?.competition ?? '',
       home_team: teams ? teams.home : null,
       away_team: teams ? teams.away : null,
-      title: teams ? null : name,
+      title: teams ? null : name.replace(TICKET_KIND, ''),
       starts_at: new Date(start.dateTime).toISOString(),
       ticketed: true,
       ticket_url: event.url,
@@ -335,12 +342,25 @@ const describe = (f: ImportedFixture) => ({
   where: `${f.venue.name}, ${f.venue.county}`,
 });
 
+/** The same titled event at the same place and minute, sold as two kinds of ticket, is one event. The lowest id is kept, so it does not flip between runs. */
+export function oncePerEvent(fixtures: ImportedFixture[]): ImportedFixture[] {
+  const kept = new Map<string, ImportedFixture>();
+  for (const f of [...fixtures].sort((a, b) => (a.source_ref < b.source_ref ? -1 : 1))) {
+    const key = f.title ? `${f.title.toLowerCase()}|${f.starts_at}|${f.venue.name}` : f.source_ref;
+    if (!kept.has(key)) kept.set(key, f);
+  }
+  const once = new Set(kept.values());
+  return fixtures.filter((f) => once.has(f));
+}
+
 /** Runs the whole import and returns the report. */
 /**
+ * @param options.knownGround our own position for the ground a fixture names, or null. Ticketmaster's can be wrong: it put
+ *   Armagh's Athletic Grounds in Belfast.
  * @param options.alreadyListed called for each fixture found. When another source already lists the same game, the caller
  *   returns true (after taking the ticket link for its own copy), and this copy is not saved, so the game shows once.
  */
-export async function runImport(key: string, dry: boolean, options: { alreadyListed?: (f: ImportedFixture) => boolean } = {}): Promise<Json> {
+export async function runImport(key: string, dry: boolean, options: { alreadyListed?: (f: ImportedFixture) => boolean; knownGround?: (f: ImportedFixture) => { latitude: number; longitude: number } | null } = {}): Promise<Json> {
   const runStarted = new Date().toISOString();
   const errors: string[] = [];
   const fixtures = new Map<string, ImportedFixture>();
@@ -390,7 +410,11 @@ export async function runImport(key: string, dry: boolean, options: { alreadyLis
     }
   }
 
-  const everyOne = [...fixtures.values()];
+  const everyOne = oncePerEvent([...fixtures.values()]);
+  for (const f of everyOne) {
+    const ours = options.knownGround?.(f);
+    if (ours) f.venue = { ...f.venue, latitude: ours.latitude, longitude: ours.longitude };
+  }
   const all = options.alreadyListed ? everyOne.filter((f) => !options.alreadyListed!(f)) : everyOne;
   const listedElsewhere = everyOne.length - all.length;
   const bySport: Record<string, number> = {};

@@ -1,4 +1,4 @@
-import { countyFor, looksLikeFixture, mapEvent, splitTeams, sportFor } from '../import-ticketmaster/index';
+import { countyFor, looksLikeFixture, mapEvent, oncePerEvent, splitTeams, sportFor } from '../import-ticketmaster/index';
 
 const event = (over: Record<string, unknown> = {}) => ({
   id: 'Z698xZb_Z17a1',
@@ -262,5 +262,26 @@ describe('hospitality and add-ons sold beside a game', () => {
   it('do not catch a real game', () => {
     expect(fixture({ name: 'Belfast Giants v Nottingham Panthers' }).home_team).toBe('Belfast Giants');
     expect(fixture({ name: 'Leinster Rugby v Munster Rugby' }).away_team).toBe('Munster Rugby');
+  });
+});
+
+describe('listings found wrong in the accuracy check of 24 Dec 2026', () => {
+  it('leaves out anything sold at the stand-in ground', () => {
+    const venues = [{ name: 'GAA Generic Venue', city: { name: 'Dublin' }, location: { latitude: '53.3501', longitude: '-6.26042' } }];
+    expect(skipped({ name: 'Allianz Football League Division 2', _embedded: { venues } })).toMatch(/no real ground/);
+  });
+  it('shows a day sold as two kinds of ticket once, whichever order they arrive in', () => {
+    const racing = [{ segment: { name: 'Sports' }, genre: { name: 'Equestrian' } }];
+    const day = (id: string, kind: string, dateTime: string) => fixture({ id, name: `Dublin Horse Show 2027 - ${kind} Tickets`, classifications: racing, dates: { start: { dateTime } } });
+    const seated = day('b', 'Seated', '2027-08-04T08:00:00Z');
+    const general = day('a', 'General Admission', '2027-08-04T08:00:00Z');
+    const nextDay = day('c', 'Seated', '2027-08-05T08:00:00Z');
+    expect(seated.title).toBe('Dublin Horse Show 2027');
+    expect(oncePerEvent([seated, general, nextDay])).toEqual([general, nextDay]);
+    expect(oncePerEvent([nextDay, general, seated])).toEqual([nextDay, general]);
+  });
+  it('never merges two games between teams', () => {
+    const games = [fixture({ id: 'a' }), fixture({ id: 'b' })];
+    expect(oncePerEvent(games)).toHaveLength(2);
   });
 });
