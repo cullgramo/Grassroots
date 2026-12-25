@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { getSport } from '@/constants/sports';
 import { useApp } from '@/context/AppContext';
-import { fixtureTitle, type Fixture } from '@/types/fixture';
+import { fixtureTitle, isPlaced, type Fixture } from '@/types/fixture';
 import { hasStarted, shortDay, timeLabel } from '@/utils/date';
 import { formatDistance } from '@/utils/distance';
 import { distanceTo } from '@/utils/filterFixtures';
@@ -63,6 +63,8 @@ export function FixtureRow({ fixture, onPress, showDay, elevated }: Props) {
   const started = !off && hasStarted(fixture);
   const time = fixture.timeTbc ? 'TBC' : timeLabel(fixture.startsAt);
   const day = shortDay(fixture.startsAt);
+  // Said on its own line in the same words for everyone: no ground named yet, or one we have not found on the map.
+  const offMap = isPlaced(fixture) ? null : fixture.venue ? 'Not on the map yet' : 'Ground TBC';
   const event = !fixture.homeTeam || !fixture.awayTeam;
 
   return (
@@ -76,7 +78,8 @@ export function FixtureRow({ fixture, onPress, showDay, elevated }: Props) {
         sport.name,
         `${showDay ? `${day.toLowerCase()} ` : ''}${fixture.timeTbc ? 'time to be confirmed' : time}`,
         started ? 'started' : null,
-        `${fixture.venue}${fixture.venueUnconfirmed ? ', venue not confirmed' : ''}`,
+        fixture.venue ? `${fixture.venue}${fixture.venueUnconfirmed ? ', venue not confirmed' : ''}` : 'ground to be confirmed',
+        offMap && fixture.venue ? 'not on the map yet' : null,
         fixture.competition || null,
         km != null ? `${formatDistance(km)} away` : null,
         fixture.ticketed ? 'ticketed' : null,
@@ -105,6 +108,7 @@ export function FixtureRow({ fixture, onPress, showDay, elevated }: Props) {
         </Text>
         {/* On its own line, so a long ground name can never push it out of sight. */}
         {fixture.venueUnconfirmed ? <Text style={[styles.meta, styles.unconfirmed]} numberOfLines={1}>Venue not confirmed</Text> : null}
+        {offMap ? <Text style={[styles.meta, styles.unconfirmed, { color: dark ? '#fbbf24' : '#b45309' }]} numberOfLines={1}>{offMap}</Text> : null}
       </View>
       <View style={styles.end}>
         {km != null ? <Text style={[styles.km, { color: t.tint }]}>{formatDistance(km)}</Text> : null}

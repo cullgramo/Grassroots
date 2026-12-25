@@ -8,12 +8,14 @@ import { ClubMatches } from '@/components/ClubMatches';
 import { EmptyState } from '@/components/EmptyState';
 import { FixtureRow } from '@/components/FixtureRow';
 import { FixtureMap } from '@/components/FixtureMap';
+import { ListHeading } from '@/components/ListHeading';
 import { MapControls } from '@/components/MapControls';
 import { Sheet, type Snap } from '@/components/Sheet';
 import { SortSwitch } from '@/components/SortSwitch';
 import { useTheme } from '@/components/useTheme';
 import { useApp } from '@/context/AppContext';
-import { searchFixtures, toListSections, withinBounds, type Bounds } from '@/utils/filterFixtures';
+import { isPlaced } from '@/types/fixture';
+import { nearbyUnplaced, offMapSection, searchFixtures, toListSections, withinBounds, type Bounds } from '@/utils/filterFixtures';
 import { placeChoice, whenLabel } from '@/utils/view';
 import { SITE_URL } from '@/lib/config';
 import { HOME_META, toMetadata } from '@/utils/seo';
@@ -34,7 +36,7 @@ export function generateMetadata() {
 export default function ExploreScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const { fixtures, upcoming, filters, location, sort, requestLocation, needsSportsChoice, needsCounty, setMyCounty, viewKey, loadState, isStale, refreshing, refresh, mapStyle, setMapStyle } =
+  const { fixtures, allFixtures, mySports, upcoming, filters, location, sort, requestLocation, needsSportsChoice, needsCounty, setMyCounty, viewKey, loadState, isStale, refreshing, refresh, mapStyle, setMapStyle } =
     useApp();
   const [height, setHeight] = useState(0);
   const [topBar, setTopBar] = useState(TOP_BAR);
@@ -63,6 +65,8 @@ export default function ExploreScreen() {
   // The search itself runs a beat behind the typing, so each keystroke shows at once even with thousands of fixtures.
   const slowQuery = useDeferredValue(query);
   const shown = useMemo(() => (slowQuery.trim() ? searchFixtures(upcoming, slowQuery) : fixtures), [fixtures, upcoming, slowQuery]);
+  // Only a game with a known ground can have a pin.
+  const pins = useMemo(() => shown.filter(isPlaced), [shown]);
   // The map follows the search once the matches are worked out: it fits them, and when the search is cleared it goes
   // back to the place being shown. (Fitting on each keystroke would fit the matches of the letter before.)
   const [fittedQuery, setFittedQuery] = useState(slowQuery);
@@ -78,7 +82,14 @@ export default function ExploreScreen() {
     if (searching) return shown;
     return bounds ? shown.filter((f) => withinBounds(f, bounds)) : shown;
   }, [shown, bounds, venueIds, searching]);
-  const sections = useMemo(() => toListSections(visible, sort, location), [visible, sort, location]);
+  // Games that belong to the chosen place but cannot be on the map are said to exist, under the ones that are.
+  const offMap = useMemo(() => {
+    if (searching || venueIds) return null;
+    if (!filters.county) return nearbyUnplaced(allFixtures, filters, location, new Date(), mySports);
+    const rest = fixtures.filter((f) => !isPlaced(f));
+    return rest.length ? { county: filters.county, fixtures: rest } : null;
+  }, [searching, venueIds, allFixtures, fixtures, filters, location, mySports]);
+  const sections = useMemo(() => [...toListSections(visible, sort, location), ...offMapSection(offMap, visible.length > 0)], [visible, sort, location, offMap]);
 
   const onBoundsChange = useCallback((b: Bounds) => {
     setBounds(b);
@@ -132,7 +143,7 @@ export default function ExploreScreen() {
     : searching
       ? `${count} ${count === 1 ? 'result' : 'results'} for “${query.trim()}”`
     : count === 0
-      ? 'No fixtures in this area'
+      ? offMap ? `${offMap.fixtures.length} not on the map yet` : 'No fixtures in this area'
       : `${count} ${count === 1 ? 'fixture' : 'fixtures'} in this area`;
   // Under the count: what the list is of, in the same words as the controls, or that it is an offline copy.
   const place = placeChoice(filters, location != null);
@@ -144,13 +155,13 @@ export default function ExploreScreen() {
         : `${whenLabel(filters)} · ${place === 'Near me' ? `within ${filters.distanceKm} km of you` : place}`;
   // Nearest first mixes days together, so each row then says its own day (unless only one day is showing).
   const showDay = sort === 'nearest' && location != null && !oneDay;
-  const floating = snap === 'peek' && (selected || count === 0);
+  const floating = snap === 'peek' && (selected || (count === 0 && !offMap));
   const satellite = mapStyle === 'satellite';
 
   return (
     <View style={styles.screen} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
       <FixtureMap
-        fixtures={shown}
+        fixtures={pins}
         selectedId={selected?.id ?? null}
         onSelect={onSelect}
         onVenuePress={onVenuePress}
@@ -257,17 +268,10 @@ export default function ExploreScreen() {
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             ListHeaderComponent={searching ? <ClubMatches query={query} /> : undefined}
-            renderSectionHeader={({ section }) => (
-              <View style={[styles.sectionRow, { backgroundColor: t.background }]}>
-                <Text style={[styles.section, { color: t.muted }]} numberOfLines={1}>{section.title.toUpperCase()}</Text>
-                <Text style={[styles.sectionCount, { color: t.muted }]}>
-                  {section.data.length} {section.data.length === 1 ? 'fixture' : 'fixtures'}
-                </Text>
-              </View>
-            )}
-            renderItem={({ item }) => (
+            renderSectionHeader={({ section }) => <ListHeading section={section} />}
+            renderItem={({ item, section }) => (
               <View style={styles.item}>
-                <FixtureRow fixture={item} showDay={showDay} onPress={() => openFixture(item.id)} />
+                <FixtureRow fixture={item} showDay={showDay || (section.note != null && !oneDay)} onPress={() => openFixture(item.id)} />
               </View>
             )}
             ListEmptyComponent={<EmptyState onShowAll={showAll} />}
@@ -311,8 +315,5 @@ const styles = StyleSheet.create({
   sheetTitle: { fontSize: 17, fontWeight: '800' },
   sheetHint: { fontSize: 12.5, marginTop: 1 },
   list: { paddingHorizontal: 10 },
-  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 8, paddingTop: 4, paddingBottom: 6 },
-  section: { flexShrink: 1, fontSize: 11.5, fontWeight: '800', letterSpacing: 0.7 },
-  sectionCount: { fontSize: 11.5, fontWeight: '700' },
   item: { marginBottom: 6 },
 });

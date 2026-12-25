@@ -1,7 +1,7 @@
 {
   "name": "Grassroots",
   "short_name": "Grassroots",
-  "description": "Every game in Ireland, all sports, all levels.",
+  "description": "Local sports fixtures across Ireland, on one map.",
   "start_url": "/?ref=homescreen",
   "scope": "/",
   "display": "standalone",

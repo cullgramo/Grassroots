@@ -17,7 +17,10 @@ export function generateMetadata() {
 /** A club officer asks to manage their club's page. Free; we check each claim by hand before anything changes. */
 export default function ClaimScreen() {
   const t = useTheme();
-  const params = useLocalSearchParams<{ club?: string; county?: string }>();
+  const params = useLocalSearchParams<{ club?: string; county?: string; about?: string }>();
+  // "Tell us about a league" (What's covered) uses this form too, as it already reaches the owner. It is saved with the
+  // claims, named "League: ..." so the two can be told apart (docs/reports.md); the database needs a role, so it gets one.
+  const league = params.about === 'league';
   const [club, setClub] = useState(params.club ?? '');
   const [county, setCounty] = useState(params.county ?? '');
   const [name, setName] = useState('');
@@ -27,13 +30,14 @@ export default function ClaimScreen() {
   const [tried, setTried] = useState(false);
   const [state, setState] = useState<'editing' | 'sending' | 'sent' | 'failed'>('editing');
 
-  const problems = claimProblems({ club, name, role: role ?? undefined, email });
+  const sentRole = league ? 'Other officer' : role;
+  const problems = claimProblems({ club, name, role: sentRole ?? undefined, email }).map((p) => (league && p.includes('club name') ? 'Add the league’s name.' : p));
   const send = async () => {
     setTried(true);
-    if (problems.length || !role) return;
+    if (problems.length || !sentRole) return;
     setState('sending');
     try {
-      const ok = await claimClub({ club, county, name, role, email, message });
+      const ok = await claimClub({ club: league ? `League: ${club.trim()}` : club, county, name, role: sentRole, email, message });
       setState(ok ? 'sent' : 'failed');
     } catch (e) {
       report(e, 'sending a club claim');
@@ -47,7 +51,9 @@ export default function ClaimScreen() {
         <Stack.Screen options={{ title: 'Thanks' }} />
         <Text style={[styles.title, { color: t.text }]}>Thanks, we’ll be in touch.</Text>
         <Text style={[styles.text, { color: t.muted }]}>
-          We check every claim with the club before anything changes. Expect an email from us within a few days.
+          {league
+            ? 'We’ll look at where the league publishes its fixtures and email you if we have a question.'
+            : 'We check every claim with the club before anything changes. Expect an email from us within a few days.'}
         </Text>
         <Pressable onPress={() => router.back()} accessibilityRole="button" style={[styles.primary, { backgroundColor: t.tint }]}>
           <Text style={[styles.primaryText, { color: t.onTint }]}>Done</Text>
@@ -59,25 +65,30 @@ export default function ClaimScreen() {
   const input = [styles.input, { color: t.text, backgroundColor: t.card, borderColor: t.border }];
   return (
     <ScrollView style={{ backgroundColor: t.background }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ title: 'Claim your club' }} />
-      <Text style={[styles.title, { color: t.text }]}>Claim your club, free</Text>
+      <Stack.Screen options={{ title: league ? 'Tell us about a league' : 'Claim your club' }} />
+      <Text style={[styles.title, { color: t.text }]}>{league ? 'Is your league missing?' : 'Claim your club, free'}</Text>
       <Text style={[styles.text, { color: t.muted }]}>
-        For club officers. Once we’ve checked it’s you, you can confirm your club’s fixtures so parents and supporters
-        always see the right time and pitch.
+        {league
+          ? 'Tell us which league, and where its fixtures are published, and we’ll see if we can add it.'
+          : 'For club officers. Once we’ve checked it’s you, you can confirm your club’s fixtures so parents and supporters always see the right time and pitch.'}
       </Text>
 
-      <Text style={[styles.label, { color: t.text }]}>Club</Text>
-      <TextInput value={club} onChangeText={setClub} placeholder="Club name" placeholderTextColor={t.muted} accessibilityLabel="Club name" style={input} />
+      <Text style={[styles.label, { color: t.text }]}>{league ? 'League' : 'Club'}</Text>
+      <TextInput value={club} onChangeText={setClub} placeholder={league ? 'League name' : 'Club name'} placeholderTextColor={t.muted} accessibilityLabel={league ? 'League name' : 'Club name'} style={input} />
       <Text style={[styles.label, { color: t.text }]}>County</Text>
       <TextInput value={county} onChangeText={setCounty} placeholder="County" placeholderTextColor={t.muted} accessibilityLabel="County" style={input} />
       <Text style={[styles.label, { color: t.text }]}>Your name</Text>
       <TextInput value={name} onChangeText={setName} placeholder="Your name" placeholderTextColor={t.muted} accessibilityLabel="Your name" autoComplete="name" style={input} />
-      <Text style={[styles.label, { color: t.text }]}>Your role</Text>
-      <View style={styles.chips}>
-        {ROLES.map((r) => (
-          <Chip key={r} label={r} selected={role === r} onPress={() => setRole(r)} />
-        ))}
-      </View>
+      {league ? null : (
+        <>
+          <Text style={[styles.label, { color: t.text }]}>Your role</Text>
+          <View style={styles.chips}>
+            {ROLES.map((r) => (
+              <Chip key={r} label={r} selected={role === r} onPress={() => setRole(r)} />
+            ))}
+          </View>
+        </>
+      )}
       <Text style={[styles.label, { color: t.text }]}>Email</Text>
       <TextInput
         value={email}
@@ -90,25 +101,27 @@ export default function ClaimScreen() {
         keyboardType="email-address"
         style={input}
       />
-      <Text style={[styles.label, { color: t.text }]}>Anything else? (optional)</Text>
+      <Text style={[styles.label, { color: t.text }]}>{league ? 'Where are its fixtures published?' : 'Anything else? (optional)'}</Text>
       <TextInput
         value={message}
         onChangeText={(v) => setMessage(v.slice(0, MESSAGE_MAX))}
         multiline
-        placeholder="For example, which teams you look after"
+        placeholder={league ? 'A web address, app or social media page' : 'For example, which teams you look after'}
         placeholderTextColor={t.muted}
         accessibilityLabel="Message"
         style={[...input, styles.multi]}
       />
       <Text style={[styles.hint, { color: t.muted }]}>
-        We use these details only to check your claim and contact you about your club’s page. Please don’t include
-        details of players.
+        {league
+          ? 'We use these details only to contact you about this league.'
+          : 'We use these details only to check your claim and contact you about your club’s page.'}{' '}
+        Please don’t include details of players.
       </Text>
 
       {tried && problems.length ? <Text style={styles.error}>{problems.join(' ')}</Text> : null}
       {state === 'failed' ? <Text style={styles.error}>That didn’t send. Check the details and your connection, then try again.</Text> : null}
       <Pressable onPress={send} disabled={state === 'sending'} accessibilityRole="button" style={[styles.primary, { backgroundColor: t.tint }]}>
-        {state === 'sending' ? <ActivityIndicator color={t.onTint} /> : <Text style={[styles.primaryText, { color: t.onTint }]}>Send claim</Text>}
+        {state === 'sending' ? <ActivityIndicator color={t.onTint} /> : <Text style={[styles.primaryText, { color: t.onTint }]}>{league ? 'Send' : 'Send claim'}</Text>}
       </Pressable>
     </ScrollView>
   );

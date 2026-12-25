@@ -1,10 +1,10 @@
 import Supercluster from 'supercluster';
 
-import type { Fixture } from '@/types/fixture';
+import type { PlacedFixture } from '@/types/fixture';
 import type { Bounds } from './filterFixtures';
 
 export type MapItem =
-  | { type: 'fixture'; fixture: Fixture }
+  | { type: 'fixture'; fixture: PlacedFixture }
   | {
       type: 'cluster';
       key: string;
@@ -20,7 +20,7 @@ export const MAX_SPLIT_ZOOM = 16;
 
 export type ClusterIndex = Supercluster<{ id: string }>;
 
-export function buildClusterIndex(fixtures: Fixture[]): ClusterIndex {
+export function buildClusterIndex(fixtures: PlacedFixture[]): ClusterIndex {
   const index = new Supercluster<{ id: string }>({ radius: 48, maxZoom: 20 });
   index.load(
     fixtures.map((f) => ({
@@ -32,7 +32,7 @@ export function buildClusterIndex(fixtures: Fixture[]): ClusterIndex {
   return index;
 }
 
-export function getMapItems(index: ClusterIndex, fixtures: Fixture[], bounds: Bounds, zoom: number): MapItem[] {
+export function getMapItems(index: ClusterIndex, fixtures: PlacedFixture[], bounds: Bounds, zoom: number): MapItem[] {
   const byId = new Map(fixtures.map((f) => [f.id, f]));
   return index
     .getClusters([bounds.west, bounds.south, bounds.east, bounds.north], Math.round(zoom))

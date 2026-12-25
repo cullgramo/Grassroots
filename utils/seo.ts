@@ -2,7 +2,7 @@
 // One place for the wording, so every page reads the same way. Shown by components/PageMeta.tsx.
 import { getSport } from '@/constants/sports';
 import { COUNTIES } from '@/data/counties';
-import { fixtureTitle, type Fixture } from '@/types/fixture';
+import { fixtureTitle, isPlaced, whereLabel, type Fixture } from '@/types/fixture';
 import { irishParts } from '@/utils/share';
 
 export interface Meta {
@@ -16,15 +16,15 @@ const SITE = 'Grassroots';
 const withSite = (t: string) => `${t} | ${SITE}`;
 
 export const HOME_META: Meta = {
-  title: `${SITE}: every game in Ireland, all sports, all levels`,
+  title: `${SITE}: local sports fixtures across Ireland, on one map`,
   description:
-    'Find GAA, soccer, rugby, basketball, hockey and more near you, from underage to senior. Times, grounds and directions, free.',
+    'Find GAA, soccer, rugby, basketball, racing and more near you. Updated every morning, with more leagues being added.',
   path: '/',
 };
 
 /** The app's other fixed pages. Without a title of its own, a page is a blank tab, and a screen reader has no name for it. */
 const PAGES = {
-  '/list': ['All fixtures', 'Every upcoming game in Ireland as a list, soonest first. Search by club, competition or ground.'],
+  '/list': ['All fixtures', 'Upcoming games across Ireland as a list, soonest first. Search by club, competition or ground.'],
   '/favourites': ['Your favourites', 'The games you saved and the clubs you follow.'],
   '/more': ['More', 'Your sports, your county, reminders and settings.'],
   '/sports': ['Choose your sports', 'Pick the sports you want to see on Grassroots.'],
@@ -32,6 +32,7 @@ const PAGES = {
   '/county': ['Choose your county', 'Pick your county to see what is on near you.'],
   '/claim': ['Claim your club', 'Run a club? Claim its page on Grassroots, free.'],
   '/account': ['Your account', 'Sign in to keep your saved fixtures and clubs the same on every device.'],
+  '/covered': ['What’s covered', 'Which sports, leagues and counties are on Grassroots today, and what is still to come.'],
   '/credits': ['Credits', 'Where the fixtures, grounds and maps on Grassroots come from.'],
   '/privacy': ['Privacy', 'What Grassroots keeps, why, and how to have it deleted.'],
   '/terms': ['Terms of use', 'The terms for using Grassroots.'],
@@ -53,8 +54,8 @@ export function countyFromSlug(slug: string | undefined): string | null {
 
 export function countyMeta(county: string): Meta {
   return {
-    title: withSite(`${county} fixtures this week: every sport`),
-    description: `Every game in ${county}: GAA, soccer, rugby, hockey and more, with times and grounds. Updated every morning.`,
+    title: withSite(`${county} fixtures this week`),
+    description: `Games in ${county} this week: GAA, soccer, rugby and more. Updated every morning.`,
     path: `/county/${countySlug(county)}`,
   };
 }
@@ -64,7 +65,7 @@ export function clubMeta(name: string, opts: { county?: string | null; sportLabe
   const what = opts.sportLabel ? `${name} ${opts.sportLabel}` : name;
   return {
     title: withSite(`${what} fixtures`),
-    description: `Upcoming ${what} games${opts.county ? ` in ${opts.county}` : ''}, with times, grounds and directions. Free, for every sport and every level.`,
+    description: `Upcoming ${what} games${opts.county ? ` in ${opts.county}` : ''}, with times, grounds and directions. Free.`,
     path: clubPath(name, opts.group),
   };
 }
@@ -87,9 +88,10 @@ export function fixtureMeta(f: Fixture): Meta {
   const { time } = irishParts(f.startsAt);
   const start = f.timeTbc ? 'Time to be confirmed.' : `${sport.startWord ?? 'Starts'} ${time}.`;
   const off = f.status === 'cancelled' ? 'Cancelled. ' : f.status === 'postponed' ? 'Postponed. ' : '';
+  const where = f.venue ? ` at ${whereLabel(f)}.` : `${f.county ? ` in ${f.county}` : ''}, ground to be confirmed.`;
   return {
     title: withSite(`${fixtureTitle(f)}, ${shortDay(f.startsAt)}`),
-    description: `${off}${f.competition ? `${f.competition}, ` : ''}${sport.name} at ${f.venue}, ${f.county}. ${start} Directions and tickets on Grassroots.`,
+    description: `${off}${f.competition ? `${f.competition}, ` : ''}${sport.name}${where} ${start} ${isPlaced(f) ? 'Directions and tickets' : 'Updated every morning'} on Grassroots.`,
     path: `/f/${encodeURIComponent(f.id)}`,
   };
 }
@@ -161,9 +163,10 @@ export function fixtureLd(f: Fixture, url: string) {
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
     location: {
       '@type': 'Place',
-      name: f.venue,
-      address: { '@type': 'PostalAddress', addressRegion: f.county },
-      geo: { '@type': 'GeoCoordinates', latitude: f.latitude, longitude: f.longitude },
+      // With no ground named, the county is as close as the page can honestly say. No position is given without one.
+      name: f.venue || f.county || 'Ireland',
+      address: { '@type': 'PostalAddress', ...(f.county && (isPlaced(f) || !f.venue) ? { addressRegion: f.county } : {}) },
+      ...(isPlaced(f) ? { geo: { '@type': 'GeoCoordinates', latitude: f.latitude, longitude: f.longitude } } : {}),
     },
     ...teams,
     ...(f.competition ? { superEvent: { '@type': 'SportsEvent', name: f.competition } } : {}),

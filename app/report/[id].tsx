@@ -7,15 +7,17 @@ import { useTheme } from '@/components/useTheme';
 import { useApp } from '@/context/AppContext';
 import { NOTE_MAX, PROBLEMS, reportFixture, type Problem } from '@/lib/feedback';
 import { report } from '@/lib/report';
-import { fixtureTitle } from '@/types/fixture';
+import { fixtureTitle, isPlaced, whereLabel } from '@/types/fixture';
 
 /** "Something wrong with this fixture?" One tap for the problem, an optional note, and it is sent. No sign-in. */
 export default function ReportScreen() {
   const t = useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // "Know the ground? Tell us" opens this with the problem already chosen.
+  const { id, problem: given } = useLocalSearchParams<{ id: string; problem?: Problem }>();
   const { allFixtures } = useApp();
   const fixture = allFixtures.find((f) => f.id === id);
-  const [problem, setProblem] = useState<Problem | null>(null);
+  const asking = given === 'ground' && fixture != null && !isPlaced(fixture);
+  const [problem, setProblem] = useState<Problem | null>(PROBLEMS.find((p) => p.id === given)?.id ?? null);
   const [note, setNote] = useState('');
   const [state, setState] = useState<'editing' | 'sending' | 'sent' | 'failed'>('editing');
 
@@ -49,14 +51,14 @@ export default function ReportScreen() {
   return (
     <ScrollView style={{ backgroundColor: t.background }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: 'Something wrong?' }} />
-      {fixture ? <Text style={[styles.fixture, { color: t.muted }]}>{fixtureTitle(fixture)} · {fixture.venue}</Text> : null}
+      {fixture ? <Text style={[styles.fixture, { color: t.muted }]}>{fixtureTitle(fixture)} · {whereLabel(fixture)}</Text> : null}
       <Text style={[styles.title, { color: t.text }]}>What’s wrong?</Text>
       <View style={styles.chips}>
         {PROBLEMS.map((p) => (
           <Chip key={p.id} label={p.label} selected={problem === p.id} onPress={() => setProblem(p.id)} />
         ))}
       </View>
-      <Text style={[styles.label, { color: t.text }]}>Anything we should know? (optional)</Text>
+      <Text style={[styles.label, { color: t.text }]}>{asking ? 'Where is it being played?' : 'Anything we should know? (optional)'}</Text>
       <TextInput
         value={note}
         onChangeText={(v) => setNote(v.slice(0, NOTE_MAX))}

@@ -10,6 +10,8 @@
 import { categoryFromText, readTime, tidy } from '../lib/util.mjs';
 
 export const name = 'GAA Handball';
+// Games are between named players, some of them under 18, so one is only listed when its ground is on the map (owner's choice, 25 Dec 2026).
+export const needsGround = true;
 const LIST = 'https://knowthescore.ie/api.php/match/listfixtures?matches=-1&courts=0&tournament=0&category=0&grade=0&venue=&date=0000-00-00';
 export const pages = [{ url: LIST, link: 'https://www.gaahandball.ie/competitions/fixtures-results-standings', area: 'Ireland' }];
 

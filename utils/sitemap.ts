@@ -8,9 +8,9 @@ import { clubPath, countySlug, searchable } from '@/utils/seo';
 
 const xmlEsc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
-/** Every page address, from the site root: home, the 32 county pages, each club with upcoming games, and each upcoming fixture. */
+/** Every page address, from the site root: home, what's covered, the 32 county pages, each club with upcoming games, and each upcoming fixture. */
 export function sitemapPaths(fixtures: Fixture[], now: Date = new Date()): string[] {
-  const paths = new Set<string>(['/', ...COUNTIES.map((c) => `/county/${countySlug(c)}`)]);
+  const paths = new Set<string>(['/', '/covered', ...COUNTIES.map((c) => `/county/${countySlug(c)}`)]);
   const upcoming = fixtures.filter((f) => !isPlayed(f, now));
   const clubs = new Map<string, string>();
   for (const f of upcoming) {

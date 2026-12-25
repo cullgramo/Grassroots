@@ -1,5 +1,5 @@
 import { getSport } from '@/constants/sports';
-import { fixtureTitle, type Fixture } from '@/types/fixture';
+import { fixtureTitle, isPlaced, whereLabel, type Fixture } from '@/types/fixture';
 import { directionsUrl, irishParts } from '@/utils/share';
 import { legalReady } from '@/constants/legal';
 import { isPlayed } from '@/utils/played';
@@ -34,7 +34,7 @@ export interface Preview {
 /** What the chat app's preview shows. */
 export function previewFor(f: Fixture | null, state: PageState): Preview {
   if (!f || state === 'missing') {
-    return { title: 'Grassroots', description: 'Every game. Everywhere. Here. Find sports fixtures near you.' };
+    return { title: 'Grassroots', description: 'Find local sports fixtures near you, on one map.' };
   }
   const when = irishParts(f.startsAt);
   const time = f.timeTbc ? 'time TBC' : when.time;
@@ -42,7 +42,7 @@ export function previewFor(f: Fixture | null, state: PageState): Preview {
   const sport = getSport(f.sport).name;
   return {
     title: `${state === 'played' ? 'Played: ' : ''}${fixtureTitle(f)}`,
-    description: `${off}${when.day}, ${time} · ${f.venue}, ${f.county}${f.venueUnconfirmed ? ' (venue not confirmed)' : ''} · ${sport}`,
+    description: `${off}${when.day}, ${time} · ${whereLabel(f)}${f.venueUnconfirmed ? ' (venue not confirmed)' : ''} · ${sport}`,
   };
 }
 
@@ -122,8 +122,8 @@ ${f && search ? `<script type="application/ld+json">${jsonLd(fixtureLd(f, pageUr
     : f.status === 'postponed' ? '<p class="alert">POSTPONED</p>' : '';
   const actions = state === 'played'
     ? `<a class="btn primary" href="/?ref=share">See upcoming games near you</a>`
-    : `<a class="btn primary" href="/fixture/${encodeURIComponent(f.id)}">See it on the map</a>
-<a class="btn secondary" href="${esc(directionsUrl(f))}">Get directions</a>
+    : `<a class="btn primary" href="/fixture/${encodeURIComponent(f.id)}">${isPlaced(f) ? 'See it on the map' : 'See it on Grassroots'}</a>
+${isPlaced(f) ? `<a class="btn secondary" href="${esc(directionsUrl(f))}">Get directions</a>` : ''}
 ${tickets?.kind === 'seller' ? `<a class="btn secondary" href="/go/${encodeURIComponent(f.id)}">Get tickets</a>` : ''}
 <a class="btn secondary" href="/?ref=share">More games near you</a>
 <a class="report" href="/report/${encodeURIComponent(f.id)}">Something wrong with this fixture? Tell us</a>`;
@@ -134,7 +134,7 @@ ${tickets?.kind === 'seller' ? `<a class="btn secondary" href="/go/${encodeURICo
 ${teams}
 ${f.competition ? `<p class="comp">${esc(f.competition)}</p>` : ''}
 <p class="when">${esc(when.day)}, ${esc(time)}</p>
-<p class="where">${esc(f.venue)}, ${esc(f.county)}${f.venueUnconfirmed ? ' (home ground, not confirmed by the league)' : ''}</p>
+<p class="where">${esc(whereLabel(f))}${f.venueUnconfirmed ? ' (home ground, not confirmed by the league)' : ''}</p>
 </div>
 ${actions}
 <p class="note">Check with the club or the competition before you travel. Fixtures can change.${legalReady() ? ' · <a href="/terms" style="color:inherit">Terms</a>' : ''}</p>

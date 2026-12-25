@@ -1,5 +1,6 @@
 import { getSport, type SportId } from '@/constants/sports';
-import { DEFAULT_FILTERS, type Filters, type Fixture, type UserLocation } from '@/types/fixture';
+import { countyFor } from '@/data/counties';
+import { DEFAULT_FILTERS, isPlaced, type Filters, type Fixture, type UserLocation } from '@/types/fixture';
 import { matchesAge } from './ageGroup';
 import { countUnlabelled, isWomensCode, matchesGender } from './category';
 import { addDays, dayFromKey, startOfDay, weekendRange } from './date';
@@ -7,7 +8,7 @@ import { calculateDistance } from './distance';
 import { isPlayed } from './played';
 
 export function distanceTo(fixture: Fixture, location: UserLocation | null): number | null {
-  if (!location) return null;
+  if (!location || !isPlaced(fixture)) return null;
   return calculateDistance(location.latitude, location.longitude, fixture.latitude, fixture.longitude);
 }
 
@@ -53,7 +54,8 @@ export function filterFixtures(
       if (filters.level && f.level !== filters.level) return false;
       if (filters.county && f.county !== filters.county) return false;
       if (filters.distanceKm != null && location) {
-        if (distanceTo(f, location)! > filters.distanceKm) return false;
+        const km = distanceTo(f, location);
+        if (km == null || km > filters.distanceKm) return false;
       }
       const t = new Date(f.startsAt);
       if (from && t < from) return false;
@@ -61,6 +63,34 @@ export function filterFixtures(
       return true;
     })
     .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
+}
+
+/**
+ * "Near me" can only hold games with a known ground. These are the rest that might be near: games in the person's own
+ * county that are not on the map, for the same dates and sports. Null when near me is not on, or there are none.
+ */
+export function nearbyUnplaced(
+  fixtures: Fixture[],
+  filters: Filters,
+  location: UserLocation | null,
+  now: Date = new Date(),
+  mySports: readonly SportId[] = []
+): { county: string; fixtures: Fixture[] } | null {
+  if (!location || filters.distanceKm == null || filters.county) return null;
+  const county = countyFor([], location.latitude, location.longitude);
+  const found = filterFixtures(fixtures.filter((f) => !isPlaced(f)), { ...filters, distanceKm: null, county }, null, now, mySports);
+  return found.length ? { county, fixtures: found } : null;
+}
+
+/** Those games as the last group of a list, with a line saying why they are apart. `more` when others are listed above. */
+export function offMapSection(offMap: { county: string; fixtures: Fixture[] } | null, more: boolean): FixtureSection[] {
+  if (!offMap) return [];
+  const n = offMap.fixtures.length;
+  return [{
+    title: `${n}${more ? ' more' : ''} in ${offMap.county}`,
+    note: n === 1 ? 'We don’t know this ground yet, so we can’t say how far away it is.' : 'We don’t know these grounds yet, so we can’t say how far away they are.',
+    data: offMap.fixtures,
+  }];
 }
 
 /** How many limits are on that differ from the view the app opened on (the baseline). */
@@ -106,7 +136,7 @@ export interface Bounds {
 }
 
 export function withinBounds(f: Fixture, b: Bounds): boolean {
-  return f.latitude <= b.north && f.latitude >= b.south && f.longitude <= b.east && f.longitude >= b.west;
+  return isPlaced(f) && f.latitude <= b.north && f.latitude >= b.south && f.longitude <= b.east && f.longitude >= b.west;
 }
 
 const DISTANCE_STEPS = [5, 10, 25, 50, 100];
@@ -124,6 +154,8 @@ export type Sort = 'time' | 'nearest';
 export interface FixtureSection {
   title: string;
   data: Fixture[];
+  /** Said under the heading; its rows then each say their own day, since they are not under a day's heading. */
+  note?: string;
 }
 
 /**
@@ -148,14 +180,15 @@ export function toDaySections(fixtures: Fixture[], now: Date = new Date()): Fixt
 
 /**
  * The list for the chosen order. By time it is a heading per day. Nearest first is one run, closest ground first
- * (earlier game first at the same ground); without a location there is no "nearest", so it falls back to time.
+ * (earlier game first at the same ground), then any whose ground is not known; without a location there is no "nearest", so it falls back to time.
  */
 export function toListSections(fixtures: Fixture[], sort: Sort, location: UserLocation | null, now: Date = new Date()): FixtureSection[] {
   if (sort !== 'nearest' || !location) return toDaySections(fixtures, now);
-  if (fixtures.length === 0) return [];
-  const km = new Map(fixtures.map((f) => [f.id, distanceTo(f, location)!]));
-  const data = [...fixtures].sort((a, b) => km.get(a.id)! - km.get(b.id)! || a.startsAt.localeCompare(b.startsAt));
-  return [{ title: 'Nearest first', data }];
+  const placed = fixtures.filter(isPlaced);
+  const rest = fixtures.filter((f) => !isPlaced(f));
+  const km = new Map(placed.map((f) => [f.id, distanceTo(f, location)!]));
+  const data = [...placed].sort((a, b) => km.get(a.id)! - km.get(b.id)! || a.startsAt.localeCompare(b.startsAt));
+  return [{ title: 'Nearest first', data }, { title: 'Ground not known yet', data: rest }].filter((s) => s.data.length > 0);
 }
 
 export function describeWhere(filters: Filters, hasLocation: boolean): string {

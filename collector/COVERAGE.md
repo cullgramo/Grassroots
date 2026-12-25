@@ -3,7 +3,15 @@
 A running record of every county board and league: what we read, what we don't, and why. Update this whenever a
 source changes. The daily report (`collector/run.mjs`) shows live counts; this file keeps the reasons.
 
-Last updated: 19 November 2026.
+Last updated: 25 December 2026.
+
+The app's **What's covered** page says this in plain words, from `constants/coverage.ts`. Change both together.
+
+**Games without a ground (25 Dec 2026).** A game whose source gives no ground, or a ground we can't place yet, is
+saved with no venue and listed in the app as "Ground TBC" or "Not on the map yet" (migration 0016). The same game with
+a ground, from any source, always takes its place. Still left out: byes and placeholders, grounds named as being abroad,
+held sources, and three sources marked `needsGround`: GAA Handball (games are between named players, some under 18),
+Athletics Ireland (permission not asked) and professional rugby (its unplaced games are away and abroad).
 
 ## County GAA boards
 

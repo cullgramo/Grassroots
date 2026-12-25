@@ -5,7 +5,7 @@ import { runImport } from '../supabase/functions/import-ticketmaster/index.ts';
 import { SOURCES } from './look.mjs';
 import { gather, leftOutReasons, notReadThisRun, storedAsFixtures, ticketMatcher, unplacedGrounds } from './lib/build.mjs';
 import { redact, ticketmasterStats } from './lib/watchdog.mjs';
-import { countUpcoming, makeDb, removeReplaced, removeUnseen, safeToRemove, saveFixtures } from './lib/save.mjs';
+import { countUpcoming, makeDb, removeReplaced, removeUnseen, safeToRemove, saveFixtures, saveUnplaced } from './lib/save.mjs';
 
 const dry = process.env.DRY === '1' || process.env.DRY === 'true';
 const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: serviceKey, TICKETMASTER_KEY: ticketmasterKey } = process.env;
@@ -19,6 +19,7 @@ if (missing.length && !dry) {
 const runStarted = new Date();
 const lines = [`# Fixture collection${dry ? ' (dry run, nothing saved)' : ''}`, ''];
 let failed = false;
+let needsMigration = false;
 // A source whose page could not be read (a timeout, a refusal) is a warning, not a failed run: nothing is removed for it,
 // and every other source still saves. The run only fails when saving or the database goes wrong.
 const warnings = [];
@@ -53,7 +54,7 @@ if (ticketmasterKey && SUPABASE_URL && serviceKey) {
         note(`- Could not read the stored fixtures of sources not read this run (${redact(e.message)}); a game of theirs that Ticketmaster also lists may show twice until the next run.`, '');
       }
     }
-    const r = await runImport(ticketmasterKey, dry, gathered ? { alreadyListed: ticketMatcher([...gathered.fixtures, ...stored]) } : {});
+    const r = await runImport(ticketmasterKey, dry, gathered ? { alreadyListed: ticketMatcher([...gathered.fixtures, ...stored, ...gathered.unplaced]) } : {});
     const sports = Object.entries(r.bySport).map(([k, n]) => `${k} ${n}`).join(', ');
     stats.sources.ticketmaster = ticketmasterStats(r);
     stats.saved += r.saved ?? 0;
@@ -76,15 +77,18 @@ if (ticketmasterKey && SUPABASE_URL && serviceKey) {
 try {
   if (gatherError) throw gatherError;
   const { fixtures, leftOut, live, problems, found, replaced } = gathered;
+  // Ticketmaster has the ground for these, so its copy is shown instead.
+  const unplaced = gathered.unplaced.filter((f) => !f.superseded);
 
   for (const [key, source] of Object.entries(SOURCES)) {
     const mine = fixtures.filter((f) => f.source === key);
+    const noGround = unplaced.filter((f) => f.source === key);
     const entry = { name: source.name, found: found[key], placed: mine.length, saved: null, problems: (problems[key] ?? []).map((p) => redact(p)) };
     stats.sources[key] = entry;
     stats.pages.found += found[key];
     stats.pages.placed += mine.length;
     if (source.hold) entry.held = true;
-    note(`## ${source.name}${source.hold ? ' (held: saved hidden, not shown in the app)' : ''}`, '', `- On the pages, still to be played: ${found[key]}`, `- Placed on the map and ready: ${mine.length}`);
+    note(`## ${source.name}${source.hold ? ' (held: saved hidden, not shown in the app)' : ''}`, '', `- On the pages, still to be played: ${found[key]}`, `- Placed on the map and ready: ${mine.length}`, `- To list without a place on the map: ${noGround.length}`);
     if (problems[key]) {
       warnings.push(`${source.name}: ${problems[key].join('; ')}`);
       note('- Problems (nothing removed for this source today):', ...problems[key].map((p) => `  - ${p}`));
@@ -94,11 +98,14 @@ try {
       const saved = await saveFixtures(db, mine);
       entry.saved = saved;
       stats.saved += saved;
-      note(`- Saved: ${saved}`);
+      const listed = await saveUnplaced(db, noGround);
+      if (listed === null) needsMigration = true;
+      // Kept out of `saved`, which the watchdog compares with past days and with what was placed.
+      note(`- Saved: ${saved}`, `- Saved without a place on the map: ${listed ?? 'none, migration 0016 has not been run'}`);
       if (live[key]) {
         const inDatabase = await countUpcoming(db, key, runStarted);
-        if (safeToRemove(saved, inDatabase)) note(`- Removed as no longer listed: ${await removeUnseen(db, key, runStarted)}`);
-        else note(`- Nothing removed: only ${saved} found but the database holds ${inDatabase}. The page may have changed.`);
+        if (safeToRemove(saved + (listed ?? 0), inDatabase)) note(`- Removed as no longer listed: ${await removeUnseen(db, key, runStarted)}`);
+        else note(`- Nothing removed: only ${saved + (listed ?? 0)} found but the database holds ${inDatabase}. The page may have changed.`);
       }
     } catch (e) {
       failed = true;
@@ -109,10 +116,10 @@ try {
   }
   if (db && !dry && replaced.size) note(`Hand-loaded copies replaced: ${await removeReplaced(db, replaced)}`, '');
 
-  const unplaced = unplacedGrounds(leftOut);
-  note('## Grounds to place', '', unplaced.length ? 'Biggest first. Each one placed adds its fixtures to the app.' : 'None.', '', ...unplaced.slice(0, 60).map(([k, n]) => `- ${k}: ${n}`), '');
+  const toPlace = unplacedGrounds(leftOut);
+  note('## Grounds to place', '', toPlace.length ? 'Biggest first. Each one placed puts its fixtures on the map.' : 'None.', '', ...toPlace.slice(0, 60).map(([k, n]) => `- ${k}: ${n}`), '');
   const reasons = leftOutReasons(leftOut);
-  note('## Left out, by reason', '', ...(reasons.length ? reasons.map(([k, n]) => `- ${k}: ${n}`) : ['None.']), '');
+  note('## Not on the map, by reason', '', `${unplaced.length} of these are listed in the app without a place on the map; the rest are not shown.`, '', ...(reasons.length ? reasons.map(([k, n]) => `- ${k}: ${n}`) : ['None.']), '');
   const csv = ['source,date,time,home,away,title,venue,reason,sport,competition,county_hint,area', ...leftOut.map((r) => [r.source, r.date, r.time, r.home, r.away, r.title, r.venue, r.reason, r.sport, r.competition, r.countyHint, r.area].map((v) => (/[",\n]/.test(v ?? '') ? `"${String(v).replace(/"/g, '""')}"` : v ?? '')).join(','))].join('\n');
   mkdirSync('collector-report', { recursive: true });
   writeFileSync('collector-report/left-out.csv', csv + '\n');
@@ -122,6 +129,7 @@ try {
   note('## Public pages', '', `- Failed: ${e.message}`, '');
 }
 
+if (needsMigration) warnings.push('Games without a ground were not saved: paste supabase/migrations/0016_games_without_a_ground.sql into the Supabase SQL Editor and press Run.');
 if (warnings.length) {
   lines.splice(2, 0, '## Needs attention', '', ...warnings.map((w) => `- ${w}`), '');
   for (const w of warnings) console.log(`::warning title=Source not read::${w.replace(/\r?\n/g, ' ')}`);

@@ -33,14 +33,17 @@ export interface FixtureRow {
   source_url?: string | null;
   /** When the collector last saved it: each daily run rewrites every fixture a source still lists. */
   updated_at?: string | null;
+  /** Null for a game that is not on the map: then the two below say what the source does. Missing on older databases. */
   venue: { name: string; county: string; latitude: number; longitude: number } | null;
+  ground_name?: string | null;
+  ground_county?: string | null;
 }
 
 const STATUSES: FixtureStatus[] = ['scheduled', 'postponed', 'cancelled', 'finished'];
 
-/** Converts a database row to the app's Fixture, or null if the row cannot be shown on a map. */
+/** Converts a database row to the app's Fixture, or null if the row says too little to show. */
 export function mapFixture(row: FixtureRow): Fixture | null {
-  if (!row.venue || !row.starts_at || Number.isNaN(new Date(row.starts_at).getTime())) return null;
+  if (!row.starts_at || Number.isNaN(new Date(row.starts_at).getTime())) return null;
   if (!(row.home_team && row.away_team) && !row.title) return null;
   const age = ageOf(row.competition, row.source);
   return {
@@ -51,10 +54,10 @@ export function mapFixture(row: FixtureRow): Fixture | null {
     homeTeam: row.home_team ?? undefined,
     awayTeam: row.away_team ?? undefined,
     title: row.title ?? undefined,
-    venue: row.venue.name,
-    county: row.venue.county,
-    latitude: row.venue.latitude,
-    longitude: row.venue.longitude,
+    venue: row.venue ? row.venue.name : row.ground_name ?? '',
+    county: row.venue ? row.venue.county : row.ground_county ?? '',
+    latitude: row.venue?.latitude ?? null,
+    longitude: row.venue?.longitude ?? null,
     startsAt: new Date(row.starts_at).toISOString(),
     ticketed: row.ticketed,
     ticketUrl: row.ticket_url ?? undefined,
@@ -73,7 +76,7 @@ export function mapFixture(row: FixtureRow): Fixture | null {
 // Only the columns the app uses: about 40% less to download than every column. If a database is missing one of them
 // (an older copy without venue_confirmed, say) the request is retried asking for every column.
 const COLUMNS =
-  'id,sport_id,level,competition,home_team,away_team,title,starts_at,ticketed,ticket_url,status,source,source_url,updated_at,time_known,venue_confirmed,category,venue:venues(name,county,latitude,longitude)';
+  'id,sport_id,level,competition,home_team,away_team,title,starts_at,ticketed,ticket_url,status,source,source_url,updated_at,time_known,venue_confirmed,category,ground_name,ground_county,venue:venues(name,county,latitude,longitude)';
 const ALL_COLUMNS = '*,venue:venues(name,county,latitude,longitude)';
 
 const PAGE = 1000;
