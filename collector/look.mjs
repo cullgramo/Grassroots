@@ -50,6 +50,7 @@ import * as netball from './sources/netball.mjs';
 import * as belfastGiants from './sources/belfast-giants.mjs';
 import * as waterPolo from './sources/water-polo.mjs';
 import * as irishBowls from './sources/irish-bowls.mjs';
+import * as clubFinalsSnapshot from './sources/club-finals-snapshot.mjs';
 import * as athleticsIreland from './sources/athletics-ireland.mjs';
 
 // One source per line. Add a new source on its OWN line (and its import above), so two branches adding different sources
@@ -112,6 +113,7 @@ export const SOURCES = {
   'belfast-giants': belfastGiants,
   'water-polo': waterPolo,
   'irish-bowls': irishBowls,
+  'club-finals-snapshot': clubFinalsSnapshot,
   'athletics-ireland': athleticsIreland,
 };
 

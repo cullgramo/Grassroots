@@ -1,5 +1,5 @@
 {
- "_note": "A one-off snapshot of the NIFL Premiership fixtures list on nifootballleague.com/premiership/2026-2027/fixtures/ (20 November 2026 to 27 March 2027): November from the owner's screenshot, the rest pasted by the owner, both on 14 November 2026. The league's site blocks automated reading, so this is not live.",
+ "_note": "A one-off snapshot of the NIFL Premiership fixtures list on nifootballleague.com/premiership/2026-2027/fixtures/ (20 November 2026 to 27 March 2027): November from the owner's screenshot, the rest pasted by the owner, both on 14 November 2026. The league's site blocks automated reading, so this is not live. On 24 December 2026, 18 games from 15 January on were moved to their television days and times and Ballymena United v Larne on 9 February was added, from live-footballontv.com, Glentoran's own fixtures page and the BBC's announcement of 27 November. Games not picked for television were left as copied.",
  "competition": "NIFL Premiership",
  "fixtures": [
   [
@@ -360,6 +360,13 @@
    "BetMcLean Oval"
   ],
   [
+   "2027-01-15",
+   "19:45",
+   "Glentoran",
+   "Larne",
+   "BetMcLean Oval"
+  ],
+  [
    "2027-01-16",
    "15:00",
    "Ballymena United",
@@ -389,17 +396,24 @@
   ],
   [
    "2027-01-16",
-   "15:00",
-   "Glentoran",
-   "Larne",
-   "BetMcLean Oval"
-  ],
-  [
-   "2027-01-16",
-   "15:00",
+   "18:00",
    "Limavady United",
    "Linfield",
    "Limavady Showgrounds"
+  ],
+  [
+   "2027-01-22",
+   "19:45",
+   "Coleraine",
+   "Glentoran",
+   "Coleraine Showgrounds"
+  ],
+  [
+   "2027-01-22",
+   "19:45",
+   "Larne",
+   "Crusaders",
+   "Inver Park"
   ],
   [
    "2027-01-23",
@@ -418,30 +432,23 @@
   [
    "2027-01-23",
    "15:00",
-   "Coleraine",
-   "Glentoran",
-   "Coleraine Showgrounds"
-  ],
-  [
-   "2027-01-23",
-   "15:00",
-   "Larne",
-   "Crusaders",
-   "Inver Park"
-  ],
-  [
-   "2027-01-23",
-   "15:00",
    "Ballymena United",
    "Linfield",
    "Ballymena Showgrounds"
   ],
   [
    "2027-01-23",
-   "15:00",
+   "18:00",
    "Portadown",
    "Limavady United",
    "British Supplements Shamrock Park"
+  ],
+  [
+   "2027-01-29",
+   "19:45",
+   "Larne",
+   "Cliftonville",
+   "Inver Park"
   ],
   [
    "2027-01-30",
@@ -460,13 +467,6 @@
   [
    "2027-01-30",
    "15:00",
-   "Larne",
-   "Cliftonville",
-   "Inver Park"
-  ],
-  [
-   "2027-01-30",
-   "15:00",
    "Limavady United",
    "Coleraine",
    "Limavady Showgrounds"
@@ -480,28 +480,21 @@
   ],
   [
    "2027-01-30",
-   "15:00",
+   "18:00",
    "Portadown",
    "Glentoran",
    "British Supplements Shamrock Park"
   ],
   [
-   "2027-02-06",
-   "15:00",
-   "Ballymena United",
-   "Portadown",
-   "Ballymena Showgrounds"
-  ],
-  [
-   "2027-02-06",
-   "15:00",
+   "2027-02-05",
+   "19:45",
    "Bangor",
    "Limavady United",
    "Clandeboye Park"
   ],
   [
-   "2027-02-06",
-   "15:00",
+   "2027-02-05",
+   "19:45",
    "Carrick Rangers",
    "Larne",
    "Taylors Avenue"
@@ -509,9 +502,9 @@
   [
    "2027-02-06",
    "15:00",
-   "Cliftonville",
-   "Linfield",
-   "Solitude"
+   "Ballymena United",
+   "Portadown",
+   "Ballymena Showgrounds"
   ],
   [
    "2027-02-06",
@@ -528,8 +521,29 @@
    "BetMcLean Oval"
   ],
   [
+   "2027-02-06",
+   "18:00",
+   "Cliftonville",
+   "Linfield",
+   "Solitude"
+  ],
+  [
+   "2027-02-09",
+   "19:45",
+   "Ballymena United",
+   "Larne",
+   "Ballymena Showgrounds"
+  ],
+  [
+   "2027-02-19",
+   "19:45",
+   "Crusaders",
+   "Cliftonville",
+   "Seaview"
+  ],
+  [
    "2027-02-20",
-   "15:00",
+   "13:00",
    "Ballymena United",
    "Coleraine",
    "Ballymena Showgrounds"
@@ -540,13 +554,6 @@
    "Bangor",
    "Larne",
    "Clandeboye Park"
-  ],
-  [
-   "2027-02-20",
-   "15:00",
-   "Crusaders",
-   "Cliftonville",
-   "Seaview"
   ],
   [
    "2027-02-20",
@@ -570,13 +577,20 @@
    "British Supplements Shamrock Park"
   ],
   [
-   "2027-02-27",
-   "15:00",
+   "2027-02-26",
+   "19:45",
    "Carrick Rangers",
    "Ballymena United",
    "Taylors Avenue"
   ],
   [
+   "2027-02-26",
+   "19:45",
+   "Larne",
+   "Limavady United",
+   "Inver Park"
+  ],
+  [
    "2027-02-27",
    "15:00",
    "Cliftonville",
@@ -593,23 +607,16 @@
   [
    "2027-02-27",
    "15:00",
-   "Dungannon Swifts",
-   "Linfield",
-   "Stangmore Park"
-  ],
-  [
-   "2027-02-27",
-   "15:00",
    "Glentoran",
    "Crusaders",
    "BetMcLean Oval"
   ],
   [
    "2027-02-27",
-   "15:00",
-   "Larne",
-   "Limavady United",
-   "Inver Park"
+   "18:00",
+   "Dungannon Swifts",
+   "Linfield",
+   "Stangmore Park"
   ],
   [
    "2027-03-06",
@@ -642,16 +649,23 @@
   [
    "2027-03-06",
    "15:00",
+   "Portadown",
+   "Cliftonville",
+   "British Supplements Shamrock Park"
+  ],
+  [
+   "2027-03-06",
+   "18:00",
    "Linfield",
    "Larne",
    "Windsor Park"
   ],
   [
-   "2027-03-06",
-   "15:00",
-   "Portadown",
-   "Cliftonville",
-   "British Supplements Shamrock Park"
+   "2027-03-19",
+   "19:45",
+   "Larne",
+   "Coleraine",
+   "Inver Park"
   ],
   [
    "2027-03-20",
@@ -684,16 +698,16 @@
   [
    "2027-03-20",
    "15:00",
-   "Larne",
-   "Coleraine",
-   "Inver Park"
-  ],
-  [
-   "2027-03-20",
-   "15:00",
    "Linfield",
    "Portadown",
    "Windsor Park"
+  ],
+  [
+   "2027-03-26",
+   "19:45",
+   "Glentoran",
+   "Linfield",
+   "BetMcLean Oval"
   ],
   [
    "2027-03-27",
@@ -715,13 +729,6 @@
    "Dungannon Swifts",
    "Larne",
    "Stangmore Park"
-  ],
-  [
-   "2027-03-27",
-   "15:00",
-   "Glentoran",
-   "Linfield",
-   "BetMcLean Oval"
   ],
   [
    "2027-03-27",
